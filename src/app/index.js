@@ -1,17 +1,16 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
-  ActivityIndicator,
+  Image,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
-import * as Location from "expo-location";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -146,68 +145,6 @@ export default function IndexScreen() {
   // OBTER LOCALIZAÇÃO REAL
   // ========================================
 
-  const obterLocalizacao = async () => {
-    try {
-      setCarregandoLocalizacao(true);
-      setErroLocalizacao(false);
-
-      // Solicitar autorização ao utilizador
-      const { status } = await Location.requestForegroundPermissionsAsync();
-
-      if (status !== "granted") {
-        setErroLocalizacao(true);
-        setLocalizacao({
-          provincia: "",
-          municipio: "",
-          pais: "",
-        });
-        return;
-      }
-
-      // Obter coordenadas GPS
-      const coordenadas = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-
-      // Converter coordenadas em endereço
-      const resultado = await Location.reverseGeocodeAsync({
-        latitude: coordenadas.coords.latitude,
-        longitude: coordenadas.coords.longitude,
-      });
-
-      if (resultado.length > 0) {
-        const endereco = resultado[0];
-
-        setLocalizacao({
-          provincia:
-            endereco.region || endereco.subregion || "Não identificada",
-
-          municipio:
-            endereco.subregion ||
-            endereco.city ||
-            endereco.district ||
-            "Não identificado",
-
-          pais: endereco.country || "Não identificado",
-        });
-      } else {
-        setErroLocalizacao(true);
-      }
-    } catch (error) {
-      console.log("Erro ao obter localização:", error);
-
-      setErroLocalizacao(true);
-    } finally {
-      setCarregandoLocalizacao(false);
-    }
-  };
-
-  useEffect(() => {
-    // A localização depende de uma autorização do dispositivo e de uma chamada assíncrona.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    obterLocalizacao();
-  }, []);
-
   // ========================================
   // APRESENTAÇÃO
   // ========================================
@@ -225,13 +162,12 @@ export default function IndexScreen() {
         <View style={styles.header}>
           <View style={styles.logoContainer}>
             <View style={styles.logoIcon}>
-              <Ionicons name="car-sport" size={27} color="#FFFFFF" />
+              <Image
+                source={require("../../assets/images/bwego.png")}
+                style={styles.logo}
+                resizeMode="contain"
+              />
             </View>
-
-            <Text style={styles.logoText}>
-              <Text style={styles.logoAzul}>BWÉ</Text>
-              <Text style={styles.logoAmarelo}>-GO</Text>
-            </Text>
           </View>
 
           <TouchableOpacity
@@ -244,49 +180,6 @@ export default function IndexScreen() {
         </View>
 
         {/* LOCALIZAÇÃO ACTUAL */}
-
-        <TouchableOpacity
-          style={styles.locationCard}
-          onPress={obterLocalizacao}
-          activeOpacity={0.8}
-        >
-          <View style={styles.locationIcon}>
-            <Ionicons name="location" size={23} color="#173B70" />
-          </View>
-
-          <View style={styles.locationInfo}>
-            <Text style={styles.locationTitle}>A tua localização actual</Text>
-
-            {carregandoLocalizacao ? (
-              <View style={styles.loadingLocation}>
-                <ActivityIndicator size="small" color="#173B70" />
-
-                <Text style={styles.locationText}>A obter localização...</Text>
-              </View>
-            ) : erroLocalizacao ? (
-              <Text style={styles.locationError}>
-                Não foi possível obter a localização. Toca para tentar
-                novamente.
-              </Text>
-            ) : (
-              <>
-                <Text style={styles.locationText}>
-                  Província: {localizacao.provincia}
-                </Text>
-
-                <Text style={styles.locationText}>
-                  Município: {localizacao.municipio}
-                </Text>
-
-                <Text style={styles.locationText}>
-                  País: {localizacao.pais}
-                </Text>
-              </>
-            )}
-          </View>
-
-          <Ionicons name="refresh-outline" size={20} color="#8993A2" />
-        </TouchableOpacity>
 
         {/* APRESENTAÇÃO */}
 
@@ -617,7 +510,7 @@ const styles = StyleSheet.create({
     width: 43,
     height: 43,
     borderRadius: 13,
-    backgroundColor: "#173B70",
+
     justifyContent: "center",
     alignItems: "center",
   },
@@ -627,6 +520,12 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1,
     marginLeft: 9,
+  },
+  logo: {
+    width: "300%",
+    height: "90%",
+    padding: 80,
+    marginLeft: 130,
   },
 
   logoAzul: {

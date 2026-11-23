@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -11,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { API_URL } from "../../config/api";
@@ -19,7 +21,8 @@ import { guardarSessao, obterUsuario } from "../../services/authSession";
 export default function AdminLoginScreen() {
   const [modoCadastro, setModoCadastro] = useState(false);
   const [cadastroDisponivel, setCadastroDisponivel] = useState(false);
-  const [cadastroInicialSemSecret, setCadastroInicialSemSecret] = useState(false);
+  const [cadastroInicialSemSecret, setCadastroInicialSemSecret] =
+    useState(false);
   const [consultandoCadastro, setConsultandoCadastro] = useState(true);
   const [erroConsultaCadastro, setErroConsultaCadastro] = useState("");
   const [identificador, setIdentificador] = useState("");
@@ -57,12 +60,17 @@ export default function AdminLoginScreen() {
 
       if (!resposta.ok) {
         throw new Error(
-          resultado.mensagem || "Não foi possível iniciar sessão."
+          resultado.mensagem || "Não foi possível iniciar sessão.",
         );
       }
 
-      if (!["admin", "gestor"].includes(resultado.usuario?.tipo) || !resultado.token) {
-        throw new Error("Esta página é exclusiva para administradores e gestores.");
+      if (
+        !["admin", "gestor"].includes(resultado.usuario?.tipo) ||
+        !resultado.token
+      ) {
+        throw new Error(
+          "Esta página é exclusiva para administradores e gestores.",
+        );
       }
 
       await guardarSessao(resultado.token, resultado.usuario, false);
@@ -75,8 +83,14 @@ export default function AdminLoginScreen() {
   };
 
   const criarPrimeiroAdmin = async () => {
-    if (!nome.trim() || !email.trim() || !telefone.trim() || !senha ||
-        !confirmarSenha || !codigoConfiguracao) {
+    if (
+      !nome.trim() ||
+      !email.trim() ||
+      !telefone.trim() ||
+      !senha ||
+      !confirmarSenha ||
+      !codigoConfiguracao
+    ) {
       setErro("Preenche todos os campos para criar a conta administrativa.");
       return;
     }
@@ -110,11 +124,13 @@ export default function AdminLoginScreen() {
       const resultado = await resposta.json();
       if (!resposta.ok) {
         throw new Error(
-          resultado.mensagem || "Não foi possível criar o administrador."
+          resultado.mensagem || "Não foi possível criar o administrador.",
         );
       }
       if (resultado.usuario?.tipo !== "admin" || !resultado.token) {
-        throw new Error("O servidor não confirmou a criação da conta administrativa.");
+        throw new Error(
+          "O servidor não confirmou a criação da conta administrativa.",
+        );
       }
 
       await guardarSessao(resultado.token, resultado.usuario, false);
@@ -142,20 +158,21 @@ export default function AdminLoginScreen() {
         const resultado = await resposta.json();
         if (!resposta.ok) {
           throw new Error(
-            resultado.mensagem || "Não foi possível verificar o cadastro inicial."
+            resultado.mensagem ||
+              "Não foi possível verificar o cadastro inicial.",
           );
         }
         if (ativo) {
           setCadastroDisponivel(resultado.disponivel === true);
           setCadastroInicialSemSecret(
             resultado.administradorExiste !== true &&
-              resultado.configurado !== true
+              resultado.configurado !== true,
           );
         }
       } catch (error) {
         if (ativo) {
           setErroConsultaCadastro(
-            error.message || "Não foi possível verificar o cadastro inicial."
+            error.message || "Não foi possível verificar o cadastro inicial.",
           );
         }
       } finally {
@@ -174,9 +191,15 @@ export default function AdminLoginScreen() {
       <StatusBar barStyle="light-content" backgroundColor="#102A50" />
       <View style={styles.brandPanel}>
         <View style={styles.brandIcon}>
-          <Ionicons name="shield-checkmark" size={34} color="#173B70" />
+          <View style={styles.logoMat}>
+            <Image
+              source={require("../../../assets/images/bwego.png")}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+          </View>
         </View>
-        <Text style={styles.brandTitle}>BWÉ-GO</Text>
+
         <Text style={styles.brandCaption}>CENTRO DE ADMINISTRAÇÃO</Text>
         <View style={styles.brandRule} />
         <Text style={styles.brandDescription}>
@@ -300,7 +323,9 @@ export default function AdminLoginScreen() {
                 onPress={() => setMostrarSenha((atual) => !atual)}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  mostrarSenha ? "Ocultar palavra-passe" : "Mostrar palavra-passe"
+                  mostrarSenha
+                    ? "Ocultar palavra-passe"
+                    : "Mostrar palavra-passe"
                 }
               >
                 <Ionicons
@@ -315,7 +340,11 @@ export default function AdminLoginScreen() {
               <>
                 <Text style={styles.label}>Confirmar palavra-passe</Text>
                 <View style={styles.input}>
-                  <Ionicons name="lock-closed-outline" size={20} color="#667085" />
+                  <Ionicons
+                    name="lock-closed-outline"
+                    size={20}
+                    color="#667085"
+                  />
                   <TextInput
                     style={styles.inputText}
                     value={confirmarSenha}
@@ -349,7 +378,11 @@ export default function AdminLoginScreen() {
 
             {!!erro && (
               <View style={styles.errorBox} accessibilityRole="alert">
-                <Ionicons name="alert-circle-outline" size={19} color="#B42318" />
+                <Ionicons
+                  name="alert-circle-outline"
+                  size={19}
+                  color="#B42318"
+                />
                 <Text style={styles.errorText}>{erro}</Text>
               </View>
             )}
@@ -403,16 +436,22 @@ export default function AdminLoginScreen() {
             )}
 
             {!!erroConsultaCadastro && !cadastroDisponivel && (
-              <Text style={styles.setupStatusError}>{erroConsultaCadastro}</Text>
+              <Text style={styles.setupStatusError}>
+                {erroConsultaCadastro}
+              </Text>
             )}
 
             {cadastroInicialSemSecret && !modoCadastro && (
               <View style={styles.setupNotice} accessibilityRole="alert">
-                <Ionicons name="information-circle-outline" size={19} color="#B54708" />
+                <Ionicons
+                  name="information-circle-outline"
+                  size={19}
+                  color="#B54708"
+                />
                 <Text style={styles.setupNoticeText}>
-                  Ainda não há administrador, mas o cadastro inicial está bloqueado.
-                  Configure ADMIN_SETUP_SECRET no .env do backend e reinicie o servidor
-                  para criar a primeira conta com segurança.
+                  Ainda não há administrador, mas o cadastro inicial está
+                  bloqueado. Configure ADMIN_SETUP_SECRET no .env do backend e
+                  reinicie o servidor para criar a primeira conta com segurança.
                 </Text>
               </View>
             )}
@@ -447,11 +486,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: Platform.OS === "web" ? "flex-start" : "center",
   },
+
+  logo: {
+    width: "300%",
+    height: "90%",
+    padding: 50,
+    letterSpacing: 1,
+  },
+
   brandIcon: {
     width: 68,
     height: 68,
     borderRadius: 22,
-    backgroundColor: "#FFFFFF",
+
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 22,

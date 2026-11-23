@@ -1,26 +1,25 @@
-
-import React, { useState } from 'react';
+import { useState } from "react";
 
 import {
-  View,
-  Text,
-  TextInput,
+  Alert,
   Image,
-  TouchableOpacity,
-  StyleSheet,
-  StatusBar,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert,
-} from 'react-native';
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
-import { File as ExpoFile } from 'expo-file-system';
-import { fetch as expoFetch } from 'expo/fetch';
-import { API_URL } from '../config/api';
+import { Ionicons } from "@expo/vector-icons";
+import { File as ExpoFile } from "expo-file-system";
+import * as ImagePicker from "expo-image-picker";
+import { router } from "expo-router";
+import { fetch as expoFetch } from "expo/fetch";
+import { API_URL } from "../config/api";
 
 function Campo({
   label,
@@ -29,8 +28,8 @@ function Campo({
   value,
   onChangeText,
   secureTextEntry = false,
-  keyboardType = 'default',
-  autoCapitalize = 'sentences',
+  keyboardType = "default",
+  autoCapitalize = "sentences",
   rightIcon,
   onRightPress,
   maxLength,
@@ -66,25 +65,25 @@ function Campo({
 }
 
 export default function RegisterScreen() {
-  const [nome, setNome] = useState('');
-  const [email, setEmail] = useState('');
-  const [telefone, setTelefone] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmarPassword, setConfirmarPassword] = useState('');
+  const [nome, setNome] = useState("");
+  const [email, setEmail] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmarPassword, setConfirmarPassword] = useState("");
   const [foto, setFoto] = useState(null);
-  const [tipoConta, setTipoConta] = useState('cliente');
+  const [tipoConta, setTipoConta] = useState("cliente");
   const [dadosMotorista, setDadosMotorista] = useState({
-    numero_carta_conducao: '',
-    categoria_carta: '',
-    validade_carta: '',
-    numero_bi: '',
-    data_nascimento: '',
-    marca_veiculo: '',
-    modelo_veiculo: '',
-    matricula: '',
-    cor_veiculo: '',
-    ano_veiculo: '',
-    capacidade_passageiros: '4',
+    numero_carta_conducao: "",
+    categoria_carta: "",
+    validade_carta: "",
+    numero_bi: "",
+    data_nascimento: "",
+    marca_veiculo: "",
+    modelo_veiculo: "",
+    matricula: "",
+    cor_veiculo: "",
+    ano_veiculo: "",
+    capacidade_passageiros: "4",
   });
 
   const [mostrarPassword, setMostrarPassword] = useState(false);
@@ -100,7 +99,7 @@ export default function RegisterScreen() {
   const escolherFoto = async () => {
     try {
       const resultado = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
+        mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.8,
@@ -110,10 +109,7 @@ export default function RegisterScreen() {
         setFoto(resultado.assets[0]);
       }
     } catch {
-      Alert.alert(
-        'Erro',
-        'Não foi possível abrir a galeria de imagens.'
-      );
+      Alert.alert("Erro", "Não foi possível abrir a galeria de imagens.");
     }
   };
 
@@ -127,14 +123,14 @@ export default function RegisterScreen() {
       !confirmarPassword
     ) {
       Alert.alert(
-        'Campos obrigatórios',
-        'Preenche todos os campos para continuares.'
+        "Campos obrigatórios",
+        "Preenche todos os campos para continuares.",
       );
       return;
     }
 
     if (
-      tipoConta === 'motorista' &&
+      tipoConta === "motorista" &&
       [
         dadosMotorista.numero_carta_conducao,
         dadosMotorista.categoria_carta,
@@ -147,52 +143,52 @@ export default function RegisterScreen() {
       ].some((valor) => !valor.trim())
     ) {
       Alert.alert(
-        'Dados do motorista',
-        'Preenche os dados obrigatórios da carta, BI e veículo.'
+        "Dados do motorista",
+        "Preenche os dados obrigatórios da carta, BI e veículo.",
       );
       return;
     }
 
     if (nome.trim().length < 3) {
-      Alert.alert('Nome inválido', 'Introduz o teu nome completo.');
+      Alert.alert("Nome inválido", "Introduz o teu nome completo.");
       return;
     }
 
     const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
     if (!emailValido) {
-      Alert.alert('Email inválido', 'Introduz um endereço de email válido.');
+      Alert.alert("Email inválido", "Introduz um endereço de email válido.");
       return;
     }
 
-    if (telefone.trim().replace(/\D/g, '').length < 9) {
+    if (telefone.trim().replace(/\D/g, "").length < 9) {
       Alert.alert(
-        'Telefone inválido',
-        'Introduz um número de telefone válido.'
+        "Telefone inválido",
+        "Introduz um número de telefone válido.",
       );
       return;
     }
 
     if (password.length < 8) {
       Alert.alert(
-        'Palavra-passe fraca',
-        'A palavra-passe deve ter pelo menos 8 caracteres.'
+        "Palavra-passe fraca",
+        "A palavra-passe deve ter pelo menos 8 caracteres.",
       );
       return;
     }
 
     if (password !== confirmarPassword) {
       Alert.alert(
-        'Palavras-passe diferentes',
-        'As palavras-passe introduzidas não coincidem.'
+        "Palavras-passe diferentes",
+        "As palavras-passe introduzidas não coincidem.",
       );
       return;
     }
 
     if (!aceitarTermos) {
       Alert.alert(
-        'Termos e condições',
-        'Deves aceitar os termos e condições para criar a tua conta.'
+        "Termos e condições",
+        "Deves aceitar os termos e condições para criar a tua conta.",
       );
       return;
     }
@@ -201,14 +197,14 @@ export default function RegisterScreen() {
       setLoading(true);
 
       const dados = new FormData();
-      dados.append('nome', nome.trim());
-      dados.append('email', email.trim());
-      dados.append('telefone', telefone.trim());
-      dados.append('senha', password);
-      dados.append('confirmarSenha', confirmarPassword);
-      dados.append('tipo', tipoConta);
+      dados.append("nome", nome.trim());
+      dados.append("email", email.trim());
+      dados.append("telefone", telefone.trim());
+      dados.append("senha", password);
+      dados.append("confirmarSenha", confirmarPassword);
+      dados.append("tipo", tipoConta);
 
-      if (tipoConta === 'motorista') {
+      if (tipoConta === "motorista") {
         Object.entries(dadosMotorista).forEach(([campo, valor]) => {
           if (valor.trim()) {
             dados.append(campo, valor.trim());
@@ -217,15 +213,15 @@ export default function RegisterScreen() {
       }
 
       if (foto) {
-        if (Platform.OS === 'web' && foto.file) {
-          dados.append('foto', foto.file, foto.fileName || 'perfil.jpg');
+        if (Platform.OS === "web" && foto.file) {
+          dados.append("foto", foto.file, foto.fileName || "perfil.jpg");
         } else {
-          dados.append('foto', new ExpoFile(foto.uri));
+          dados.append("foto", new ExpoFile(foto.uri));
         }
       }
 
       const resposta = await expoFetch(`${API_URL}/auth/registar`, {
-        method: 'POST',
+        method: "POST",
         body: dados,
       });
       const resultado = await resposta.json();
@@ -234,19 +230,19 @@ export default function RegisterScreen() {
         throw new Error(
           resultado.mensagem ||
             resultado.message ||
-            'Não foi possível criar a conta.'
+            "Não foi possível criar a conta.",
         );
       }
 
       Alert.alert(
-        'Conta criada',
-        resultado.mensagem || 'A tua conta foi criada com sucesso.',
-        [{ text: 'Iniciar sessão', onPress: () => router.replace('/login') }]
+        "Conta criada",
+        resultado.mensagem || "A tua conta foi criada com sucesso.",
+        [{ text: "Iniciar sessão", onPress: () => router.replace("/login") }],
       );
     } catch (error) {
       Alert.alert(
-        'Erro ao criar conta',
-        error.message || 'Não foi possível criar a conta. Tenta novamente.'
+        "Erro ao criar conta",
+        error.message || "Não foi possível criar a conta. Tenta novamente.",
       );
     } finally {
       setLoading(false);
@@ -256,22 +252,17 @@ export default function RegisterScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="#173B70"
-      />
+      <StatusBar barStyle="light-content" backgroundColor="#173B70" />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}
       >
-
         {/* CABEÇALHO */}
         <View style={styles.header}>
-
           <TouchableOpacity
             style={styles.backButton}
             onPress={() => router.back()}
@@ -281,23 +272,16 @@ export default function RegisterScreen() {
 
           <View style={styles.logoContainer}>
             <View style={styles.logoIcon}>
-              <Ionicons
-                name="car-sport"
-                size={27}
-                color="#173B70"
+              <Image
+                source={require("../../assets/images/bwe-go.png")}
+                style={styles.logo}
+                resizeMode="contain"
               />
             </View>
-
-            <Text style={styles.logo}>
-              <Text style={styles.logoAzul}>BWÉ</Text>
-              <Text style={styles.logoAmarelo}>-GO</Text>
-            </Text>
           </View>
 
           <View style={styles.headerText}>
-            <Text style={styles.welcome}>
-              Cria a tua conta!
-            </Text>
+            <Text style={styles.welcome}>Cria a tua conta!</Text>
 
             <Text style={styles.headerSubtitle}>
               Começa a descobrir uma nova forma de te movimentares.
@@ -306,16 +290,12 @@ export default function RegisterScreen() {
 
           <View style={styles.decorCircleOne} />
           <View style={styles.decorCircleTwo} />
-
         </View>
 
         {/* FORMULÁRIO */}
         <View style={styles.formContainer}>
-
           <View style={styles.formHeading}>
-            <Text style={styles.title}>
-              Criar conta
-            </Text>
+            <Text style={styles.title}>Criar conta</Text>
 
             <Text style={styles.subtitle}>
               Preenche os teus dados para te juntares à comunidade Bwé-Go.
@@ -325,8 +305,8 @@ export default function RegisterScreen() {
           <Text style={styles.label}>Tipo de conta</Text>
           <View style={styles.accountTypeRow}>
             {[
-              { value: 'cliente', label: 'Utilizador', icon: 'person-outline' },
-              { value: 'motorista', label: 'Motorista', icon: 'car-outline' },
+              { value: "cliente", label: "Utilizador", icon: "person-outline" },
+              { value: "motorista", label: "Motorista", icon: "car-outline" },
             ].map((opcao) => {
               const selecionada = tipoConta === opcao.value;
 
@@ -345,7 +325,7 @@ export default function RegisterScreen() {
                   <Ionicons
                     name={opcao.icon}
                     size={19}
-                    color={selecionada ? '#FFFFFF' : '#173B70'}
+                    color={selecionada ? "#FFFFFF" : "#173B70"}
                   />
                   <Text
                     style={[
@@ -370,7 +350,10 @@ export default function RegisterScreen() {
             >
               <View style={styles.avatar}>
                 {foto ? (
-                  <Image source={{ uri: foto.uri }} style={styles.avatarImage} />
+                  <Image
+                    source={{ uri: foto.uri }}
+                    style={styles.avatarImage}
+                  />
                 ) : (
                   <Ionicons name="person-outline" size={34} color="#173B70" />
                 )}
@@ -379,7 +362,7 @@ export default function RegisterScreen() {
                 </View>
               </View>
               <Text style={styles.photoPickerText}>
-                {foto ? 'Alterar fotografia' : 'Adicionar fotografia'}
+                {foto ? "Alterar fotografia" : "Adicionar fotografia"}
               </Text>
             </TouchableOpacity>
             <Text style={styles.photoHint}>Opcional · JPG, PNG ou WEBP</Text>
@@ -416,7 +399,7 @@ export default function RegisterScreen() {
             maxLength={15}
           />
 
-          {tipoConta === 'motorista' && (
+          {tipoConta === "motorista" && (
             <View style={styles.driverFields}>
               <Text style={styles.driverSectionTitle}>Dados do motorista</Text>
               <Text style={styles.driverSectionSubtitle}>
@@ -428,7 +411,9 @@ export default function RegisterScreen() {
                 placeholder="Ex: LD123456"
                 icon="card-outline"
                 value={dadosMotorista.numero_carta_conducao}
-                onChangeText={(valor) => atualizarDadoMotorista('numero_carta_conducao', valor)}
+                onChangeText={(valor) =>
+                  atualizarDadoMotorista("numero_carta_conducao", valor)
+                }
                 autoCapitalize="characters"
               />
               <Campo
@@ -436,14 +421,18 @@ export default function RegisterScreen() {
                 placeholder="Ex: B"
                 icon="list-outline"
                 value={dadosMotorista.categoria_carta}
-                onChangeText={(valor) => atualizarDadoMotorista('categoria_carta', valor)}
+                onChangeText={(valor) =>
+                  atualizarDadoMotorista("categoria_carta", valor)
+                }
               />
               <Campo
                 label="Validade da carta (AAAA-MM-DD)"
                 placeholder="Ex: 2030-12-31"
                 icon="calendar-outline"
                 value={dadosMotorista.validade_carta}
-                onChangeText={(valor) => atualizarDadoMotorista('validade_carta', valor)}
+                onChangeText={(valor) =>
+                  atualizarDadoMotorista("validade_carta", valor)
+                }
                 autoCapitalize="none"
               />
               <Campo
@@ -451,7 +440,9 @@ export default function RegisterScreen() {
                 placeholder="Número do Bilhete de Identidade"
                 icon="id-card-outline"
                 value={dadosMotorista.numero_bi}
-                onChangeText={(valor) => atualizarDadoMotorista('numero_bi', valor)}
+                onChangeText={(valor) =>
+                  atualizarDadoMotorista("numero_bi", valor)
+                }
                 autoCapitalize="characters"
               />
               <Campo
@@ -459,7 +450,9 @@ export default function RegisterScreen() {
                 placeholder="Ex: 1995-06-15"
                 icon="calendar-outline"
                 value={dadosMotorista.data_nascimento}
-                onChangeText={(valor) => atualizarDadoMotorista('data_nascimento', valor)}
+                onChangeText={(valor) =>
+                  atualizarDadoMotorista("data_nascimento", valor)
+                }
                 autoCapitalize="none"
               />
               <Campo
@@ -467,21 +460,27 @@ export default function RegisterScreen() {
                 placeholder="Ex: Toyota"
                 icon="car-outline"
                 value={dadosMotorista.marca_veiculo}
-                onChangeText={(valor) => atualizarDadoMotorista('marca_veiculo', valor)}
+                onChangeText={(valor) =>
+                  atualizarDadoMotorista("marca_veiculo", valor)
+                }
               />
               <Campo
                 label="Modelo do veículo"
                 placeholder="Ex: Corolla"
                 icon="car-sport-outline"
                 value={dadosMotorista.modelo_veiculo}
-                onChangeText={(valor) => atualizarDadoMotorista('modelo_veiculo', valor)}
+                onChangeText={(valor) =>
+                  atualizarDadoMotorista("modelo_veiculo", valor)
+                }
               />
               <Campo
                 label="Matrícula"
                 placeholder="Matrícula do veículo"
                 icon="pricetag-outline"
                 value={dadosMotorista.matricula}
-                onChangeText={(valor) => atualizarDadoMotorista('matricula', valor)}
+                onChangeText={(valor) =>
+                  atualizarDadoMotorista("matricula", valor)
+                }
                 autoCapitalize="characters"
               />
               <Campo
@@ -489,14 +488,18 @@ export default function RegisterScreen() {
                 placeholder="Ex: Branco"
                 icon="color-palette-outline"
                 value={dadosMotorista.cor_veiculo}
-                onChangeText={(valor) => atualizarDadoMotorista('cor_veiculo', valor)}
+                onChangeText={(valor) =>
+                  atualizarDadoMotorista("cor_veiculo", valor)
+                }
               />
               <Campo
                 label="Ano do veículo (opcional)"
                 placeholder="Ex: 2020"
                 icon="calendar-number-outline"
                 value={dadosMotorista.ano_veiculo}
-                onChangeText={(valor) => atualizarDadoMotorista('ano_veiculo', valor)}
+                onChangeText={(valor) =>
+                  atualizarDadoMotorista("ano_veiculo", valor)
+                }
                 keyboardType="number-pad"
                 maxLength={4}
               />
@@ -505,7 +508,9 @@ export default function RegisterScreen() {
                 placeholder="4"
                 icon="people-outline"
                 value={dadosMotorista.capacidade_passageiros}
-                onChangeText={(valor) => atualizarDadoMotorista('capacidade_passageiros', valor)}
+                onChangeText={(valor) =>
+                  atualizarDadoMotorista("capacidade_passageiros", valor)
+                }
                 keyboardType="number-pad"
                 maxLength={2}
               />
@@ -521,7 +526,7 @@ export default function RegisterScreen() {
             onChangeText={setPassword}
             secureTextEntry={!mostrarPassword}
             autoCapitalize="none"
-            rightIcon={mostrarPassword ? 'eye-off-outline' : 'eye-outline'}
+            rightIcon={mostrarPassword ? "eye-off-outline" : "eye-outline"}
             onRightPress={() => setMostrarPassword(!mostrarPassword)}
           />
 
@@ -538,12 +543,8 @@ export default function RegisterScreen() {
             onChangeText={setConfirmarPassword}
             secureTextEntry={!mostrarConfirmar}
             autoCapitalize="none"
-            rightIcon={
-              mostrarConfirmar ? 'eye-off-outline' : 'eye-outline'
-            }
-            onRightPress={() =>
-              setMostrarConfirmar(!mostrarConfirmar)
-            }
+            rightIcon={mostrarConfirmar ? "eye-off-outline" : "eye-outline"}
+            onRightPress={() => setMostrarConfirmar(!mostrarConfirmar)}
           />
 
           {/* VALIDAÇÃO VISUAL */}
@@ -552,15 +553,11 @@ export default function RegisterScreen() {
               <Ionicons
                 name={
                   password === confirmarPassword
-                    ? 'checkmark-circle'
-                    : 'close-circle'
+                    ? "checkmark-circle"
+                    : "close-circle"
                 }
                 size={16}
-                color={
-                  password === confirmarPassword
-                    ? '#1C9B62'
-                    : '#E05252'
-                }
+                color={password === confirmarPassword ? "#1C9B62" : "#E05252"}
               />
 
               <Text
@@ -568,15 +565,13 @@ export default function RegisterScreen() {
                   styles.validationText,
                   {
                     color:
-                      password === confirmarPassword
-                        ? '#1C9B62'
-                        : '#E05252',
+                      password === confirmarPassword ? "#1C9B62" : "#E05252",
                   },
                 ]}
               >
                 {password === confirmarPassword
-                  ? 'As palavras-passe coincidem'
-                  : 'As palavras-passe não coincidem'}
+                  ? "As palavras-passe coincidem"
+                  : "As palavras-passe não coincidem"}
               </Text>
             </View>
           )}
@@ -588,53 +583,34 @@ export default function RegisterScreen() {
             activeOpacity={0.8}
           >
             <View
-              style={[
-                styles.checkbox,
-                aceitarTermos && styles.checkboxActive,
-              ]}
+              style={[styles.checkbox, aceitarTermos && styles.checkboxActive]}
             >
               {aceitarTermos && (
-                <Ionicons
-                  name="checkmark"
-                  size={14}
-                  color="#FFFFFF"
-                />
+                <Ionicons name="checkmark" size={14} color="#FFFFFF" />
               )}
             </View>
 
             <Text style={styles.termsText}>
-              Li e aceito os{' '}
-              <Text style={styles.termsHighlight}>
-                Termos e Condições
-              </Text>{' '}
-              e a{' '}
-              <Text style={styles.termsHighlight}>
-                Política de Privacidade
-              </Text>
+              Li e aceito os{" "}
+              <Text style={styles.termsHighlight}>Termos e Condições</Text> e a{" "}
+              <Text style={styles.termsHighlight}>Política de Privacidade</Text>
               .
             </Text>
           </TouchableOpacity>
 
           {/* BOTÃO CRIAR CONTA */}
           <TouchableOpacity
-            style={[
-              styles.registerButton,
-              loading && styles.buttonDisabled,
-            ]}
+            style={[styles.registerButton, loading && styles.buttonDisabled]}
             onPress={criarConta}
             activeOpacity={0.85}
             disabled={loading}
           >
             <Text style={styles.registerButtonText}>
-              {loading ? 'A processar...' : 'Criar a minha conta'}
+              {loading ? "A processar..." : "Criar a minha conta"}
             </Text>
 
             {!loading && (
-              <Ionicons
-                name="arrow-forward"
-                size={20}
-                color="#173B70"
-              />
+              <Ionicons name="arrow-forward" size={20} color="#173B70" />
             )}
           </TouchableOpacity>
 
@@ -647,16 +623,10 @@ export default function RegisterScreen() {
 
           {/* LOGIN */}
           <View style={styles.loginContainer}>
-            <Text style={styles.loginText}>
-              Já tens uma conta?
-            </Text>
+            <Text style={styles.loginText}>Já tens uma conta?</Text>
 
-            <TouchableOpacity
-              onPress={() => router.replace('/login')}
-            >
-              <Text style={styles.loginLink}>
-                Iniciar sessão
-              </Text>
+            <TouchableOpacity onPress={() => router.replace("/login")}>
+              <Text style={styles.loginLink}>Iniciar sessão</Text>
             </TouchableOpacity>
           </View>
 
@@ -672,7 +642,6 @@ export default function RegisterScreen() {
               Os teus dados estão protegidos.
             </Text>
           </View>
-
         </View>
 
         {/* RODAPÉ */}
@@ -681,11 +650,8 @@ export default function RegisterScreen() {
             BWÉ-GO · Mobilidade e logística em Angola
           </Text>
 
-          <Text style={styles.version}>
-            Versão 1.0
-          </Text>
+          <Text style={styles.version}>Versão 1.0</Text>
         </View>
-
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -693,10 +659,9 @@ export default function RegisterScreen() {
 
 // ESTILOS
 const styles = StyleSheet.create({
-
   container: {
     flex: 1,
-    backgroundColor: '#F5F7FB',
+    backgroundColor: "#F5F7FB",
   },
 
   scrollContent: {
@@ -705,12 +670,12 @@ const styles = StyleSheet.create({
 
   // CABEÇALHO
   header: {
-    backgroundColor: '#173B70',
+    backgroundColor: "#173B70",
     minHeight: 285,
-    paddingTop: Platform.OS === 'ios' ? 60 : 45,
+    paddingTop: Platform.OS === "ios" ? 60 : 45,
     paddingHorizontal: 25,
     paddingBottom: 45,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
 
   backButton: {
@@ -718,40 +683,39 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.25)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    borderColor: "rgba(255,255,255,0.25)",
+    justifyContent: "center",
+    alignItems: "center",
   },
 
   logoContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     marginTop: -38,
   },
-
+  logo: {
+    width: "300%",
+    height: "90%",
+    padding: 80,
+    letterSpacing: 1,
+  },
   logoIcon: {
     width: 43,
     height: 43,
     borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
+
+    justifyContent: "center",
+    alignItems: "center",
     marginRight: 9,
   },
 
-  logo: {
-    fontSize: 27,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-
   logoAzul: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
   },
 
   logoAmarelo: {
-    color: '#F5B51B',
+    color: "#F5B51B",
   },
 
   headerText: {
@@ -759,13 +723,13 @@ const styles = StyleSheet.create({
   },
 
   welcome: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: 29,
-    fontWeight: '900',
+    fontWeight: "900",
   },
 
   headerSubtitle: {
-    color: '#D9E5F5',
+    color: "#D9E5F5",
     fontSize: 14,
     lineHeight: 21,
     marginTop: 9,
@@ -773,29 +737,29 @@ const styles = StyleSheet.create({
   },
 
   decorCircleOne: {
-    position: 'absolute',
+    position: "absolute",
     width: 170,
     height: 170,
     borderRadius: 85,
     borderWidth: 25,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderColor: "rgba(255,255,255,0.05)",
     right: -55,
     top: 70,
   },
 
   decorCircleTwo: {
-    position: 'absolute',
+    position: "absolute",
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: 'rgba(245,181,27,0.10)',
+    backgroundColor: "rgba(245,181,27,0.10)",
     right: 45,
     bottom: -45,
   },
 
   // FORMULÁRIO
   formContainer: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     marginHorizontal: 18,
     marginTop: -28,
     borderRadius: 25,
@@ -803,7 +767,7 @@ const styles = StyleSheet.create({
     paddingTop: 30,
     paddingBottom: 25,
     elevation: 5,
-    shadowColor: '#173B70',
+    shadowColor: "#173B70",
     shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
@@ -814,7 +778,7 @@ const styles = StyleSheet.create({
   },
 
   accountTypeRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 12,
     marginTop: 2,
     marginBottom: 22,
@@ -823,29 +787,29 @@ const styles = StyleSheet.create({
   accountTypeOption: {
     flex: 1,
     minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 8,
     borderWidth: 1,
-    borderColor: '#DCE5F0',
+    borderColor: "#DCE5F0",
     borderRadius: 14,
-    backgroundColor: '#FAFBFD',
+    backgroundColor: "#FAFBFD",
   },
 
   accountTypeOptionActive: {
-    backgroundColor: '#173B70',
-    borderColor: '#173B70',
+    backgroundColor: "#173B70",
+    borderColor: "#173B70",
   },
 
   accountTypeText: {
-    color: '#173B70',
+    color: "#173B70",
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 
   accountTypeTextActive: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
   },
 
   driverFields: {
@@ -853,17 +817,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     padding: 14,
     borderRadius: 16,
-    backgroundColor: '#F5F7FB',
+    backgroundColor: "#F5F7FB",
   },
 
   driverSectionTitle: {
-    color: '#173B70',
+    color: "#173B70",
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: "900",
   },
 
   driverSectionSubtitle: {
-    color: '#8490A0',
+    color: "#8490A0",
     fontSize: 12,
     lineHeight: 18,
     marginTop: 5,
@@ -871,108 +835,108 @@ const styles = StyleSheet.create({
   },
 
   photoPickerSection: {
-    alignItems: 'center',
+    alignItems: "center",
     marginBottom: 24,
   },
 
   photoPicker: {
-    alignItems: 'center',
+    alignItems: "center",
   },
 
   avatar: {
     width: 92,
     height: 92,
     borderRadius: 46,
-    backgroundColor: '#EEF3FA',
+    backgroundColor: "#EEF3FA",
     borderWidth: 2,
-    borderColor: '#DCE5F0',
-    justifyContent: 'center',
-    alignItems: 'center',
+    borderColor: "#DCE5F0",
+    justifyContent: "center",
+    alignItems: "center",
   },
 
   avatarImage: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
     borderRadius: 46,
   },
 
   photoAddBadge: {
-    position: 'absolute',
+    position: "absolute",
     right: -2,
     bottom: -2,
     width: 29,
     height: 29,
     borderRadius: 15,
-    backgroundColor: '#173B70',
+    backgroundColor: "#173B70",
     borderWidth: 2,
-    borderColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
+    borderColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
   },
 
   photoPickerText: {
-    color: '#173B70',
+    color: "#173B70",
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: "800",
     marginTop: 10,
   },
 
   photoHint: {
-    color: '#9AA3B0',
+    color: "#9AA3B0",
     fontSize: 11,
     marginTop: 4,
   },
 
   title: {
-    color: '#173B70',
+    color: "#173B70",
     fontSize: 23,
-    fontWeight: '900',
+    fontWeight: "900",
   },
 
   subtitle: {
-    color: '#8A93A1',
+    color: "#8A93A1",
     fontSize: 13,
     lineHeight: 20,
     marginTop: 7,
   },
 
   label: {
-    color: '#25364D',
+    color: "#25364D",
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: 10,
   },
 
   inputContainer: {
     height: 56,
     borderWidth: 1,
-    borderColor: '#E5EAF1',
+    borderColor: "#E5EAF1",
     borderRadius: 14,
-    backgroundColor: '#FAFBFD',
-    flexDirection: 'row',
-    alignItems: 'center',
+    backgroundColor: "#FAFBFD",
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 15,
     marginBottom: 19,
   },
 
   input: {
     flex: 1,
-    height: '100%',
+    height: "100%",
     marginLeft: 12,
-    color: '#173B70',
+    color: "#173B70",
     fontSize: 14,
   },
 
   passwordHint: {
-    color: '#9AA3B0',
+    color: "#9AA3B0",
     fontSize: 11,
     marginTop: -12,
     marginBottom: 17,
   },
 
   validationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginTop: -10,
     marginBottom: 18,
     gap: 6,
@@ -980,13 +944,13 @@ const styles = StyleSheet.create({
 
   validationText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: "600",
   },
 
   // TERMOS
   termsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
     marginTop: 3,
     marginBottom: 24,
   },
@@ -995,46 +959,46 @@ const styles = StyleSheet.create({
     width: 19,
     height: 19,
     borderWidth: 1.5,
-    borderColor: '#C7CFD9',
+    borderColor: "#C7CFD9",
     borderRadius: 5,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     marginTop: 1,
   },
 
   checkboxActive: {
-    backgroundColor: '#173B70',
-    borderColor: '#173B70',
+    backgroundColor: "#173B70",
+    borderColor: "#173B70",
   },
 
   termsText: {
     flex: 1,
-    color: '#8490A0',
+    color: "#8490A0",
     fontSize: 11,
     lineHeight: 18,
     marginLeft: 9,
   },
 
   termsHighlight: {
-    color: '#173B70',
-    fontWeight: '800',
+    color: "#173B70",
+    fontWeight: "800",
   },
 
   // BOTÃO
   registerButton: {
     height: 58,
-    backgroundColor: '#F5B51B',
+    backgroundColor: "#F5B51B",
     borderRadius: 15,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 12,
   },
 
   registerButtonText: {
-    color: '#173B70',
+    color: "#173B70",
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: "900",
   },
 
   buttonDisabled: {
@@ -1043,72 +1007,71 @@ const styles = StyleSheet.create({
 
   // DIVISOR
   dividerContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginVertical: 26,
   },
 
   divider: {
     flex: 1,
     height: 1,
-    backgroundColor: '#E9EDF2',
+    backgroundColor: "#E9EDF2",
   },
 
   dividerText: {
-    color: '#A1A9B5',
+    color: "#A1A9B5",
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: "700",
     marginHorizontal: 13,
   },
 
   // LOGIN
   loginContainer: {
-    alignItems: 'center',
+    alignItems: "center",
     gap: 8,
   },
 
   loginText: {
-    color: '#8490A0',
+    color: "#8490A0",
     fontSize: 13,
   },
 
   loginLink: {
-    color: '#173B70',
+    color: "#173B70",
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: "900",
   },
 
   // SEGURANÇA
   securityInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     marginTop: 27,
     gap: 7,
   },
 
   securityText: {
-    color: '#8490A0',
+    color: "#8490A0",
     fontSize: 11,
   },
 
   // RODAPÉ
   footer: {
-    alignItems: 'center',
+    alignItems: "center",
     paddingVertical: 25,
     paddingHorizontal: 15,
   },
 
   footerText: {
-    color: '#8993A2',
+    color: "#8993A2",
     fontSize: 11,
-    textAlign: 'center',
+    textAlign: "center",
   },
 
   version: {
-    color: '#B0B8C3',
+    color: "#B0B8C3",
     fontSize: 10,
     marginTop: 5,
   },
-
 });

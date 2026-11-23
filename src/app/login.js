@@ -1,6 +1,7 @@
-
 import { useState } from "react";
 import {
+  Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -10,7 +11,6 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  Alert,
 } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
@@ -29,7 +29,7 @@ export default function LoginScreen() {
     if (!identificador.trim() || !password) {
       Alert.alert(
         "Campos obrigatórios",
-        "Preenche o telefone/email e a palavra-passe."
+        "Preenche o telefone/email e a palavra-passe.",
       );
       return;
     }
@@ -54,13 +54,18 @@ export default function LoginScreen() {
         throw new Error(
           resultado.mensagem ||
             resultado.message ||
-            "Não foi possível iniciar sessão."
+            "Não foi possível iniciar sessão.",
         );
       }
 
       const tipo = resultado.usuario?.tipo;
-      if (!resultado.token || !["cliente", "motorista", "admin"].includes(tipo)) {
-        throw new Error("Esta conta não tem acesso disponível nesta aplicação.");
+      if (
+        !resultado.token ||
+        !["cliente", "motorista", "admin"].includes(tipo)
+      ) {
+        throw new Error(
+          "Esta conta não tem acesso disponível nesta aplicação.",
+        );
       }
 
       await guardarSessao(resultado.token, resultado.usuario, lembrar);
@@ -69,12 +74,12 @@ export default function LoginScreen() {
           ? "/admin"
           : tipo === "motorista"
             ? "/motorista"
-            : "/tabs"
+            : "/tabs",
       );
     } catch (error) {
       Alert.alert(
         "Erro ao iniciar sessão",
-        error.message || "Não foi possível ligar ao servidor. Tenta novamente."
+        error.message || "Não foi possível ligar ao servidor. Tenta novamente.",
       );
     } finally {
       setLoading(false);
@@ -104,13 +109,12 @@ export default function LoginScreen() {
 
           <View style={styles.logoContainer}>
             <View style={styles.logoIcon}>
-              <Ionicons name="car-sport" size={27} color="#173B70" />
+              <Image
+                source={require("../../assets/images/bwe-go.png")}
+                style={styles.logo}
+                resizeMode="contain"
+              />
             </View>
-
-            <Text style={styles.logo}>
-              <Text style={styles.logoAzul}>BWÉ</Text>
-              <Text style={styles.logoAmarelo}>-GO</Text>
-            </Text>
           </View>
 
           <View style={styles.headerText}>
@@ -198,9 +202,7 @@ export default function LoginScreen() {
               )}
             </View>
 
-            <Text style={styles.rememberText}>
-              Manter sessão iniciada
-            </Text>
+            <Text style={styles.rememberText}>Manter sessão iniciada</Text>
           </TouchableOpacity>
 
           {/* BOTÃO LOGIN */}
@@ -215,11 +217,7 @@ export default function LoginScreen() {
             </Text>
 
             {!loading && (
-              <Ionicons
-                name="arrow-forward"
-                size={20}
-                color="#173B70"
-              />
+              <Ionicons name="arrow-forward" size={20} color="#173B70" />
             )}
           </TouchableOpacity>
 
@@ -232,16 +230,10 @@ export default function LoginScreen() {
 
           {/* REGISTO */}
           <View style={styles.registerContainer}>
-            <Text style={styles.registerText}>
-              Ainda não tens uma conta?
-            </Text>
+            <Text style={styles.registerText}>Ainda não tens uma conta?</Text>
 
-            <TouchableOpacity
-              onPress={() => router.push("/register")}
-            >
-              <Text style={styles.registerLink}>
-                Criar conta
-              </Text>
+            <TouchableOpacity onPress={() => router.push("/register")}>
+              <Text style={styles.registerLink}>Criar conta</Text>
             </TouchableOpacity>
           </View>
 
@@ -265,9 +257,7 @@ export default function LoginScreen() {
             BWÉ-GO · Mobilidade e logística em Angola
           </Text>
 
-          <Text style={styles.version}>
-            Versão 1.0
-          </Text>
+          <Text style={styles.version}>Versão 1.0</Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -314,15 +304,16 @@ const styles = StyleSheet.create({
     width: 43,
     height: 43,
     borderRadius: 14,
-    backgroundColor: "#FFFFFF",
+
     justifyContent: "center",
     alignItems: "center",
     marginRight: 9,
   },
 
   logo: {
-    fontSize: 27,
-    fontWeight: "900",
+    width: "300%",
+    height: "90%",
+    padding: 80,
     letterSpacing: 1,
   },
 
