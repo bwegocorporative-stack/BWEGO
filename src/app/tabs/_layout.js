@@ -19,6 +19,13 @@ const navigation = [
     route: "/tabs/viagens",
   },
   {
+    name: "mapas",
+    title: "Mapa",
+    icon: "map-outline",
+    activeIcon: "map",
+    route: "/tabs/mapas",
+  },
+  {
     name: "pedidos",
     title: "Pedidos",
     icon: "receipt-outline",
@@ -97,6 +104,13 @@ export default function TabsLayout() {
         name="viagens"
         options={{
           title: "Viagens",
+        }}
+      />
+
+      <Tabs.Screen
+        name="mapas"
+        options={{
+          title: "Mapa",
         }}
       />
 

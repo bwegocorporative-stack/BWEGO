@@ -54,3 +54,17 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## Recuperação de conta (backend)
+
+1. Em `bwego-backend`, copie `.env.example` para `.env` e configure MySQL,
+   `RECOVERY_HASH_SECRET` (mínimo de 32 bytes), as credenciais SMTP e
+   `KAMBA_API_KEY`/`KAMBA_SENDER_ID` aprovados. A chave Kamba fica apenas no
+   servidor.
+2. Com o MySQL activo, execute `npm run migrate` e depois `npm test`.
+3. Inicie o backend com `npm run dev`. Configure `src/config/api.js` na app
+   com o endereço alcançável do backend, terminado em `/api` (por exemplo,
+   `http://10.0.2.2:3000/api` num emulador Android).
+4. Inicie a app com `npx expo start` e teste o fluxo com uma conta existente.
+   O pedido de SMS usa a API Kamba e pode consumir saldo; o email usa o SMTP
+   configurado no backend.

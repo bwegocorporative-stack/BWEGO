@@ -130,6 +130,7 @@ export default function RootLayout() {
         <Stack.Screen name="motorista" />
         <Stack.Screen name="admin/index" />
         <Stack.Screen name="admin/login" />
+        <Stack.Screen name="recovery" />
         <Stack.Screen name="recuperar-conta-cliente" />
         <Stack.Screen name="tabs" />
       </Stack>

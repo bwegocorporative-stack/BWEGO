@@ -2,6 +2,7 @@ const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 
 const authController = require("../controllers/authController");
+const recoveryController = require("../controllers/recoveryController");
 const upload = require("../middlewares/upload");
 
 const router = express.Router();
@@ -65,5 +66,9 @@ router.post(
 
 // Login
 router.post("/login", limitarLogin, authController.login);
+
+router.post("/recovery/request", recoveryController.request);
+router.post("/recovery/verify", recoveryController.verify);
+router.post("/recovery/reset", recoveryController.reset);
 
 module.exports = router;

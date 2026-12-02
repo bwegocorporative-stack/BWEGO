@@ -1,11 +1,12 @@
 
 const jwt = require('jsonwebtoken');
+const mysql = require('../config/db');
 
 // ============================================
 // MIDDLEWARE DE AUTENTICAÇÃO BWÉ GO
 // ============================================
 
-const authMiddleware = (req, res, next) => {
+const authMiddleware = async (req, res, next) => {
     try {
         const authorization = req.headers.authorization;
 
@@ -33,6 +34,21 @@ const authMiddleware = (req, res, next) => {
             token,
             process.env.JWT_SECRET
         );
+
+        if (decoded.tipo !== 'gestor') {
+            const [versions] = await mysql.execute(
+                'SELECT version FROM auth_session_versions WHERE user_id = ? LIMIT 1',
+                [decoded.id]
+            );
+            const currentVersion = Number(versions[0]?.version || 0);
+
+            if (Number(decoded.sessionVersion || 0) !== currentVersion) {
+                return res.status(401).json({
+                    sucesso: false,
+                    mensagem: 'Token inválido ou expirado.'
+                });
+            }
+        }
 
         if (decoded.tipo === 'gestor' && req.baseUrl !== '/api/admin') {
             return res.status(403).json({

@@ -21,6 +21,7 @@ const gerarToken = (usuario) => {
     {
       id: usuario.id,
       tipo: usuario.tipo,
+      sessionVersion: Number(usuario.session_version || 0),
     },
     secret,
     {
@@ -635,7 +636,13 @@ exports.login = async (req, res) => {
                 senha_hash,
                 tipo,
                 foto_url,
-                ativo
+                ativo,
+                COALESCE(
+                    (SELECT version
+                     FROM auth_session_versions
+                     WHERE user_id = usuarios.id),
+                    0
+                ) AS session_version
              FROM usuarios
              WHERE email = ?
                 OR telefone = ?

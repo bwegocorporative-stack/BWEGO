@@ -160,7 +160,7 @@ export default function LoginScreen() {
             <Text style={styles.label}>Palavra-passe</Text>
 
             <TouchableOpacity
-              onPress={() => router.push("/recuperar-conta-cliente")}
+              onPress={() => router.push("/recovery/request")}
             >
               <Text style={styles.forgotText}>Esqueceste-te?</Text>
             </TouchableOpacity>
