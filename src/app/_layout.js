@@ -133,6 +133,7 @@ export default function RootLayout() {
         <Stack.Screen name="recovery" />
         <Stack.Screen name="recuperar-conta-cliente" />
         <Stack.Screen name="tabs" />
+        <Stack.Screen name="market" />
       </Stack>
     </ThemeProvider>
   );

@@ -96,6 +96,28 @@ export async function obterDashboardAdmin() {
   return resultado.dashboard;
 }
 
+export async function listarPedidosAdmin() {
+  const resultado = await requisitarAdmin('/pedidos');
+  return resultado.pedidos || [];
+}
+
+export async function listarPagamentosAdmin() {
+  const resultado = await requisitarAdmin('/pagamentos');
+  return resultado.pagamentos || [];
+}
+
+export async function listarTransferenciasAdmin() {
+  const resultado = await requisitarAdmin('/transferencias');
+  return resultado.transferencias || [];
+}
+
+export async function autorizarPagamentoAdmin(id) {
+  return requisitarAdmin(`/pagamentos/${encodeURIComponent(id)}/autorizar`, {
+    method: 'PATCH',
+    body: JSON.stringify({}),
+  });
+}
+
 export async function listarGestoresAdmin() {
   const resultado = await requisitarAdmin('/gestores');
   return resultado.gestores || [];

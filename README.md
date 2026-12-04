@@ -68,3 +68,12 @@ Join our community of developers creating universal apps.
 4. Inicie a app com `npx expo start` e teste o fluxo com uma conta existente.
    O pedido de SMS usa a API Kamba e pode consumir saldo; o email usa o SMTP
    configurado no backend.
+
+## Confirmação de contactos no registo
+
+O cadastro envia um código para o telefone por KambaSMS e outro para o email
+por SMTP. A conta só é criada depois de os dois códigos serem verificados.
+Para testar, configure primeiro as credenciais de ambos os serviços no `.env`
+do backend, aplique as migrações com `npm run migrate` e use o ecrã Criar conta
+na app. O pedido de códigos tem um limite de três por hora por IP, telefone e
+email; cada código expira em cinco minutos e o token de cadastro em dez minutos.

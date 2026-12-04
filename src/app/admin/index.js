@@ -7,6 +7,7 @@ import {
   Platform,
   RefreshControl,
   SafeAreaView,
+  Share,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -51,6 +52,10 @@ import {
   removerCategoriaAdmin,
   criarCategoriaAdmin,
   atualizarCategoriaAdmin,
+  listarPedidosAdmin,
+  listarPagamentosAdmin,
+  listarTransferenciasAdmin,
+  autorizarPagamentoAdmin,
 } from "../../services/admin";
 
 const SECOES = [
@@ -60,6 +65,8 @@ const SECOES = [
   { id: "aprovacoes", titulo: "Aprovações", icon: "shield-checkmark-outline" },
   { id: "parceiros", titulo: "Parceiros", icon: "storefront-outline" },
   { id: "farmacias", titulo: "Farmácias", icon: "medical-outline" },
+  { id: "pedidos", titulo: "Pedidos", icon: "receipt-outline" },
+  { id: "pagamentos", titulo: "Pagamentos", icon: "card-outline" },
   { id: "produtos", titulo: "Produtos", icon: "pricetags-outline" },
   { id: "categorias", titulo: "Categorias", icon: "albums-outline" },
   { id: "gestores", titulo: "Gestores", icon: "people-outline" },
@@ -298,6 +305,9 @@ export default function AdminScreen() {
   const [secao, setSecao] = useState("dashboard");
   const [dashboard, setDashboard] = useState(null);
   const [registos, setRegistos] = useState([]);
+  const [pagamentos, setPagamentos] = useState([]);
+  const [transferencias, setTransferencias] = useState([]);
+  const [vistaFinanceira, setVistaFinanceira] = useState("pagamentos");
   const [pesquisa, setPesquisa] = useState("");
   const [pesquisaAplicada, setPesquisaAplicada] = useState("");
   const [carregando, setCarregando] = useState(true);
@@ -358,6 +368,20 @@ export default function AdminScreen() {
         setRegistos(await listarGestoresAdmin());
         return;
       }
+      if (secao === "pedidos") {
+        setRegistos(await listarPedidosAdmin());
+        return;
+      }
+      if (secao === "pagamentos") {
+        const [pagamentos, movimentos] = await Promise.all([
+          listarPagamentosAdmin(),
+          listarTransferenciasAdmin(),
+        ]);
+        setPagamentos(pagamentos);
+        setTransferencias(movimentos);
+        setRegistos(vistaFinanceira === "pagamentos" ? pagamentos : movimentos);
+        return;
+      }
 
       const filtros = { pesquisa: pesquisaAplicada, pagina: 1, limite: 50 };
       let resultado;
@@ -388,7 +412,7 @@ export default function AdminScreen() {
     } finally {
       setCarregando(false);
     }
-  }, [pesquisaAplicada, secao]);
+  }, [pesquisaAplicada, secao, vistaFinanceira]);
 
   const abrirEdicao = (registo) => {
     setRegistoEmEdicao(registo);
@@ -682,7 +706,7 @@ export default function AdminScreen() {
         setTipoConta(usuario.tipo);
         if (
           usuario.tipo === "gestor" &&
-          ["gestores", "configuracoes"].includes(secao)
+          ["gestores", "configuracoes", "pedidos", "pagamentos"].includes(secao)
         ) {
           setSecao("dashboard");
           return;
@@ -791,6 +815,95 @@ export default function AdminScreen() {
   };
 
   const aplicarPesquisa = () => setPesquisaAplicada(pesquisa.trim());
+
+  const autorizarPagamento = async (item) => {
+    setAAtualizarId(String(item.id));
+    setErro("");
+    try {
+      await autorizarPagamentoAdmin(item.id);
+      Alert.alert("Pagamento autorizado", "O pagamento foi confirmado com sucesso.");
+      await carregarDados();
+    } catch (error) {
+      Alert.alert(
+        "Não foi possível autorizar",
+        error.message || "Tenta novamente."
+      );
+    } finally {
+      setAAtualizarId(null);
+    }
+  };
+
+  const imprimirRelatorio = async (item, tipo) => {
+    const campos =
+      tipo === "transferência"
+        ? [
+            ["Destinatário", item.destinatario_nome],
+            ["Telefone do destinatário", item.destinatario_telefone],
+            ["Remetente", item.remetente_nome],
+            ["Telefone do remetente", item.remetente_telefone],
+            ["Valor", `${Number(item.valor || 0).toLocaleString("pt-AO")} Kz`],
+            ["Referência", item.referencia],
+            ["Data", formatarData(item.criado_em)],
+          ]
+        : [
+            ["Número", item.codigo_pagamento || item.codigo_pedido],
+            ["Cliente", item.cliente_nome],
+            ["Telefone", item.cliente_telefone],
+            ["Empresa", item.parceiro_nome],
+            ["Valor", `${Number(item.valor_total || 0).toLocaleString("pt-AO")} Kz`],
+            ["Método", item.metodo_pagamento],
+            ["Estado", item.estado || item.estado_pagamento],
+            ["Referência", item.referencia_transacao],
+            ["Data", formatarData(item.created_at)],
+          ];
+    const linhas = campos.filter(
+      ([, valor]) => valor !== undefined && valor !== null && valor !== ""
+    );
+    const texto = [
+      `Relatório de ${tipo} · BWÉ-GO`,
+      ...linhas.map(([campo, valor]) => `${campo}: ${valor}`),
+    ].join("\n");
+
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      const janela = window.open("", "_blank");
+      if (!janela) {
+        Alert.alert(
+          "Impressão bloqueada",
+          "Permite janelas pop-up para imprimir o relatório."
+        );
+        return;
+      }
+      const escapeHtml = (valor) =>
+        String(valor).replace(/[&<>"']/g, (caractere) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[caractere]);
+      janela.document.write(
+        `<html><head><title>Relatório BWÉ-GO</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#173B70}h1{font-size:20px;margin-bottom:24px}p{padding:10px 0;border-bottom:1px solid #ddd}</style></head><body><h1>Relatório de ${escapeHtml(tipo)} · BWÉ-GO</h1>${linhas
+          .map(
+            ([campo, valor]) =>
+              `<p><strong>${escapeHtml(campo)}:</strong> ${escapeHtml(valor)}</p>`
+          )
+          .join("")}</body></html>`
+      );
+      janela.document.close();
+      janela.focus();
+      janela.print();
+      return;
+    }
+
+    try {
+      await Share.share({ title: `Relatório de ${tipo}`, message: texto });
+    } catch (error) {
+      Alert.alert(
+        "Não foi possível partilhar o relatório",
+        error.message || "Tenta novamente."
+      );
+    }
+  };
 
   const renderConfiguracoes = () => (
     <>
@@ -1015,8 +1128,12 @@ export default function AdminScreen() {
 
   const renderCartaoRegisto = (item) => {
     const nome =
+      item.codigo_pagamento ||
+      item.codigo_pedido ||
+      item.destinatario_nome ||
       item.nome ||
       item.nome_comercial ||
+      item.cliente_nome ||
       item.parceiro_nome ||
       "Sem nome";
     const imagem =
@@ -1029,6 +1146,8 @@ export default function AdminScreen() {
       item.disponibilidade ??
       (item.ativo === undefined ? item.estado : item.ativo ? "ativo" : "inativo");
     const subtitulo =
+      item.cliente_nome ||
+      item.remetente_nome ||
       item.funcao ||
       item.email ||
       item.telefone ||
@@ -1140,6 +1259,112 @@ export default function AdminScreen() {
               <Ionicons name="create-outline" size={17} color="#173B70" />
               <Text style={styles.editButtonText}>Editar cliente</Text>
             </TouchableOpacity>}
+          </View>
+        )}
+
+        {secao === "pedidos" && (
+          <View style={styles.recordDetails}>
+            <Text style={styles.recordDetail}>
+              Cliente: {item.cliente_nome || "Não identificado"}
+            </Text>
+            <Text style={styles.recordDetail}>
+              Empresa: {item.parceiro_nome || "Não identificada"}
+            </Text>
+            <Text style={styles.recordDetail}>
+              Total: {Number(item.valor_total || 0).toLocaleString("pt-AO")} Kz
+            </Text>
+            <Text style={styles.recordDetail}>
+              Pagamento: {formatarEstado(item.estado_pagamento)}
+            </Text>
+          </View>
+        )}
+
+        {secao === "pagamentos" && vistaFinanceira === "pagamentos" && (
+          <View style={styles.recordDetails}>
+            <Text style={styles.recordDetail}>
+              Cliente: {item.cliente_nome || "Não identificado"}
+              {item.cliente_telefone ? ` · ${item.cliente_telefone}` : ""}
+            </Text>
+            {!!item.parceiro_nome && (
+              <Text style={styles.recordDetail}>Empresa: {item.parceiro_nome}</Text>
+            )}
+            <Text style={styles.recordDetail}>
+              Valor: {Number(item.valor_total || 0).toLocaleString("pt-AO")} {item.moeda || "AOA"}
+            </Text>
+            <Text style={styles.recordDetail}>
+              Método: {formatarEstado(item.metodo_pagamento)}
+            </Text>
+            {!!item.referencia_transacao && (
+              <Text style={styles.recordDetail}>
+                Referência: {item.referencia_transacao}
+              </Text>
+            )}
+            <Text style={styles.recordDetail}>
+              Data: {formatarData(item.created_at)}
+            </Text>
+            <View style={styles.financeActions}>
+              {(item.estado === "pendente" &&
+                (item.provedor_pagamento === "bwego_wallet" ||
+                  (item.pedido_id && item.tipo_servico === "loja"))) && (
+                <TouchableOpacity
+                  style={[styles.recordActionButton, styles.financeApproveButton]}
+                  onPress={() => void autorizarPagamento(item)}
+                  disabled={aAtualizarId === String(item.id)}
+                  accessibilityRole="button"
+                >
+                  {aAtualizarId === String(item.id) ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="checkmark-circle-outline" size={16} color="#FFFFFF" />
+                      <Text style={styles.financeApproveText}>Autorizar</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                style={styles.recordActionButton}
+                onPress={() => void imprimirRelatorio(item, "pagamento")}
+                accessibilityRole="button"
+              >
+                <Ionicons name="print-outline" size={16} color="#173B70" />
+                <Text style={styles.recordEditActionText}>
+                  Imprimir / partilhar relatório
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {secao === "pagamentos" && vistaFinanceira === "transferencias" && (
+          <View style={styles.recordDetails}>
+            <Text style={styles.recordDetail}>
+              De: {item.remetente_nome || "Não identificado"}
+              {item.remetente_telefone ? ` · ${item.remetente_telefone}` : ""}
+            </Text>
+            <Text style={styles.recordDetail}>
+              Para: {item.destinatario_nome || "Não identificado"}
+              {item.destinatario_telefone ? ` · ${item.destinatario_telefone}` : ""}
+            </Text>
+            <Text style={styles.recordDetail}>
+              Valor: {Number(item.valor || 0).toLocaleString("pt-AO")} Kz
+            </Text>
+            <Text style={styles.recordDetail}>
+              Referência: {item.referencia || "Não disponível"}
+            </Text>
+            <Text style={styles.recordDetail}>
+              Data: {formatarData(item.criado_em)}
+            </Text>
+            <TouchableOpacity
+              style={styles.recordActionButton}
+              onPress={() => void imprimirRelatorio(item, "transferência")}
+              accessibilityRole="button"
+            >
+              <Ionicons name="print-outline" size={16} color="#173B70" />
+              <Text style={styles.recordEditActionText}>
+                Imprimir / partilhar relatório
+              </Text>
+            </TouchableOpacity>
           </View>
         )}
 
@@ -1295,7 +1520,9 @@ export default function AdminScreen() {
   };
 
   const secoesVisiveis = isGestor
-    ? SECOES.filter((item) => !["gestores", "configuracoes"].includes(item.id))
+    ? SECOES.filter((item) =>
+        !["gestores", "configuracoes", "pedidos", "pagamentos"].includes(item.id)
+      )
     : SECOES;
   const secaoSelecionada = secoesVisiveis.find((item) => item.id === secao);
 
@@ -1332,6 +1559,10 @@ export default function AdminScreen() {
             onPress={() => {
               setPesquisa("");
               setPesquisaAplicada("");
+              if (item.id === "pagamentos") {
+                setVistaFinanceira("pagamentos");
+                setRegistos(pagamentos);
+              }
               setSecao(item.id);
             }}
           >
@@ -1359,7 +1590,11 @@ export default function AdminScreen() {
           <View style={styles.sectionTop}>
             <Text style={styles.sectionHeading}>{secaoSelecionada?.titulo}</Text>
             <Text style={styles.sectionDescription}>
-              {secao === "aprovacoes"
+              {secao === "pedidos"
+                ? "Consulta os pedidos feitos pelos clientes, os valores e o estado de pagamento."
+                : secao === "pagamentos"
+                  ? "Consulta pagamentos, autoriza recargas da carteira e acompanha transferências."
+                  : secao === "aprovacoes"
                 ? "Analisa e decide os pedidos de aprovação dos motoristas."
                 : secao === "farmacias"
                   ? isGestor
@@ -1403,9 +1638,43 @@ export default function AdminScreen() {
                 </Text>
               </TouchableOpacity>
             )}
+            {secao === "pagamentos" && (
+              <View style={styles.financeTabs}>
+                {[
+                  { id: "pagamentos", title: "Pagamentos" },
+                  { id: "transferencias", title: "Transferências" },
+                ].map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      styles.financeTab,
+                      vistaFinanceira === item.id && styles.financeTabActive,
+                    ]}
+                    onPress={() => {
+                      setVistaFinanceira(item.id);
+                      setRegistos(
+                        item.id === "pagamentos" ? pagamentos : transferencias
+                      );
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <Text
+                      style={[
+                        styles.financeTabText,
+                        vistaFinanceira === item.id && styles.financeTabTextActive,
+                      ]}
+                    >
+                      {item.title}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
             {secao !== "aprovacoes" &&
               secao !== "configuracoes" &&
-              secao !== "gestores" && (
+              secao !== "gestores" &&
+              secao !== "pedidos" &&
+              secao !== "pagamentos" && (
               <View style={styles.searchBox}>
                 <Ionicons name="search-outline" size={19} color="#667085" />
                 <TextInput
@@ -2253,6 +2522,18 @@ const styles = StyleSheet.create({
   content: { flex: 1 },
   contentContainer: { padding: 18, paddingBottom: 40 },
   sectionTop: { marginBottom: 16 },
+  financeTabs: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  financeTab: {
+    flex: 1,
+    minHeight: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 11,
+    backgroundColor: "#FFFFFF",
+  },
+  financeTabActive: { backgroundColor: "#173B70" },
+  financeTabText: { color: "#667085", fontSize: 12, fontWeight: "800" },
+  financeTabTextActive: { color: "#FFFFFF" },
   sectionHeading: { color: "#173B70", fontSize: 20, fontWeight: "900" },
   sectionDescription: { color: "#667085", fontSize: 13, lineHeight: 19, marginTop: 5, marginBottom: 15 },
   settingsCard: {
@@ -2380,6 +2661,9 @@ const styles = StyleSheet.create({
   rejectButton: { backgroundColor: "#FEECEB" },
   rejectButtonText: { color: "#C4322B", fontSize: 13, fontWeight: "900" },
   recordActions: { flexDirection: "row", gap: 9, marginTop: 10 },
+  financeActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  financeApproveButton: { backgroundColor: "#16804A" },
+  financeApproveText: { color: "#FFFFFF", fontSize: 12, fontWeight: "900" },
   recordActionButton: {
     flexDirection: "row",
     alignItems: "center",

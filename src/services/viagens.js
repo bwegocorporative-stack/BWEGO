@@ -40,7 +40,7 @@ export async function listarViagens() {
   return resultado.viagens || [];
 }
 
-export async function listarPedidosViagemPerto(raioKm = 10) {
+export async function listarPedidosViagemPerto(raioKm = 5) {
   const parametros = new URLSearchParams({ raio_km: String(raioKm) });
   const resultado = await requisitarViagens(`/disponiveis?${parametros.toString()}`);
   return resultado.pedidos || [];

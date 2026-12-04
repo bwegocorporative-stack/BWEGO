@@ -61,21 +61,15 @@ export default function LoginScreen() {
       const tipo = resultado.usuario?.tipo;
       if (
         !resultado.token ||
-        !["cliente", "motorista", "admin"].includes(tipo)
+        !["cliente", "motorista"].includes(tipo)
       ) {
         throw new Error(
-          "Esta conta não tem acesso disponível nesta aplicação.",
+          "Esta aplicação está disponível apenas para passageiros e motoristas.",
         );
       }
 
       await guardarSessao(resultado.token, resultado.usuario, lembrar);
-      router.replace(
-        tipo === "admin"
-          ? "/admin"
-          : tipo === "motorista"
-            ? "/motorista"
-            : "/tabs",
-      );
+      router.replace(tipo === "motorista" ? "/motorista" : "/tabs");
     } catch (error) {
       Alert.alert(
         "Erro ao iniciar sessão",
@@ -133,7 +127,7 @@ export default function LoginScreen() {
           <View style={styles.formHeading}>
             <Text style={styles.title}>Iniciar sessão</Text>
             <Text style={styles.subtitle}>
-              Clientes, motoristas e administradores podem iniciar sessão aqui.
+              Passageiros e motoristas podem iniciar sessão aqui.
             </Text>
           </View>
 

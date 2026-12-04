@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   Alert,
@@ -20,6 +20,10 @@ import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { fetch as expoFetch } from "expo/fetch";
 import { API_URL } from "../config/api";
+import {
+  requestRegistrationCodes,
+  verifyRegistrationCodes,
+} from "../api/registration";
 
 function Campo({
   label,
@@ -33,6 +37,7 @@ function Campo({
   rightIcon,
   onRightPress,
   maxLength,
+  editable = true,
 }) {
   return (
     <>
@@ -52,6 +57,8 @@ function Campo({
           autoCapitalize={autoCapitalize}
           autoCorrect={false}
           maxLength={maxLength}
+          editable={editable}
+          accessibilityLabel={label}
         />
 
         {rightIcon && (
@@ -91,6 +98,26 @@ export default function RegisterScreen() {
   const [aceitarTermos, setAceitarTermos] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [etapaConfirmacao, setEtapaConfirmacao] = useState(1);
+  const [registrationId, setRegistrationId] = useState(null);
+  const [registrationToken, setRegistrationToken] = useState(null);
+  const [codigoTelefone, setCodigoTelefone] = useState("");
+  const [codigoEmail, setCodigoEmail] = useState("");
+  const [segundosReenvio, setSegundosReenvio] = useState(60);
+  const [reenviandoCodigos, setReenviandoCodigos] = useState(false);
+
+  useEffect(() => {
+    if (etapaConfirmacao !== 2 || segundosReenvio === 0) {
+      return;
+    }
+
+    const timer = setTimeout(
+      () => setSegundosReenvio((remaining) => remaining - 1),
+      1000,
+    );
+
+    return () => clearTimeout(timer);
+  }, [etapaConfirmacao, segundosReenvio]);
 
   const atualizarDadoMotorista = (campo, valor) => {
     setDadosMotorista((atuais) => ({ ...atuais, [campo]: valor }));
@@ -161,10 +188,12 @@ export default function RegisterScreen() {
       return;
     }
 
-    if (telefone.trim().replace(/\D/g, "").length < 9) {
+    const telefoneSemSeparadores = telefone.trim().replace(/[\s().-]/g, "");
+
+    if (!/^(?:\+244)?9\d{8}$/.test(telefoneSemSeparadores)) {
       Alert.alert(
         "Telefone inválido",
-        "Introduz um número de telefone válido.",
+        "Introduz um número angolano válido, por exemplo 923456789.",
       );
       return;
     }
@@ -193,13 +222,61 @@ export default function RegisterScreen() {
       return;
     }
 
+    let operacao = "request";
+
     try {
       setLoading(true);
 
+      if (etapaConfirmacao === 1) {
+        const resultadoCodigos = await requestRegistrationCodes({
+          email: email.trim().toLowerCase(),
+          telefone: telefoneSemSeparadores,
+        });
+
+        setRegistrationId(resultadoCodigos.registrationId);
+        setRegistrationToken(null);
+        setCodigoTelefone("");
+        setCodigoEmail("");
+        setSegundosReenvio(60);
+        setEtapaConfirmacao(2);
+        Alert.alert(
+          "Códigos enviados",
+          "Introduz os códigos enviados para o teu telefone e email.",
+        );
+        return;
+      }
+
+      if (
+        !registrationId ||
+        !/^\d{6}$/.test(codigoTelefone) ||
+        !/^\d{6}$/.test(codigoEmail)
+      ) {
+        Alert.alert(
+          "Códigos obrigatórios",
+          "Introduz os dois códigos de confirmação com 6 dígitos.",
+        );
+        return;
+      }
+
+      let token = registrationToken;
+      if (!token) {
+        operacao = "verify";
+        const resultadoVerificacao = await verifyRegistrationCodes({
+          registrationId,
+          email: email.trim().toLowerCase(),
+          telefone: telefoneSemSeparadores,
+          emailCode: codigoEmail,
+          phoneCode: codigoTelefone,
+        });
+        token = resultadoVerificacao.registrationToken;
+        setRegistrationToken(token);
+      }
+
+      operacao = "register";
       const dados = new FormData();
       dados.append("nome", nome.trim());
-      dados.append("email", email.trim());
-      dados.append("telefone", telefone.trim());
+      dados.append("email", email.trim().toLowerCase());
+      dados.append("telefone", telefoneSemSeparadores);
       dados.append("senha", password);
       dados.append("confirmarSenha", confirmarPassword);
       dados.append("tipo", tipoConta);
@@ -222,6 +299,9 @@ export default function RegisterScreen() {
 
       const resposta = await expoFetch(`${API_URL}/auth/registar`, {
         method: "POST",
+        headers: {
+          "X-Registration-Token": token,
+        },
         body: dados,
       });
       const resultado = await resposta.json();
@@ -241,11 +321,42 @@ export default function RegisterScreen() {
       );
     } catch (error) {
       Alert.alert(
-        "Erro ao criar conta",
+        operacao === "request"
+          ? "Erro ao enviar códigos"
+          : operacao === "verify"
+            ? "Erro ao confirmar os dados"
+            : "Erro ao criar conta",
         error.message || "Não foi possível criar a conta. Tenta novamente.",
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const reenviarCodigos = async () => {
+    if (segundosReenvio > 0 || reenviandoCodigos || loading) {
+      return;
+    }
+
+    try {
+      setReenviandoCodigos(true);
+      const resultado = await requestRegistrationCodes({
+        email: email.trim().toLowerCase(),
+        telefone: telefone.trim().replace(/[\s().-]/g, ""),
+      });
+
+      setRegistrationId(resultado.registrationId);
+      setRegistrationToken(null);
+      setCodigoTelefone("");
+      setCodigoEmail("");
+      setSegundosReenvio(60);
+    } catch (error) {
+      Alert.alert(
+        "Erro ao reenviar códigos",
+        error.message || "Não foi possível reenviar os códigos. Tenta novamente.",
+      );
+    } finally {
+      setReenviandoCodigos(false);
     }
   };
 
@@ -295,10 +406,16 @@ export default function RegisterScreen() {
         {/* FORMULÁRIO */}
         <View style={styles.formContainer}>
           <View style={styles.formHeading}>
-            <Text style={styles.title}>Criar conta</Text>
+            <Text style={styles.title}>
+              {etapaConfirmacao === 1
+                ? "Criar conta"
+                : "Confirmar telefone e email"}
+            </Text>
 
             <Text style={styles.subtitle}>
-              Preenche os teus dados para te juntares à comunidade Bwé-Go.
+              {etapaConfirmacao === 1
+                ? "Preenche os teus dados para te juntares à comunidade Bwé-Go."
+                : "Introduz os códigos enviados por SMS e email para concluir o registo."}
             </Text>
           </View>
 
@@ -386,6 +503,7 @@ export default function RegisterScreen() {
             onChangeText={setEmail}
             keyboardType="email-address"
             autoCapitalize="none"
+            editable={etapaConfirmacao === 1}
           />
 
           {/* TELEFONE */}
@@ -396,7 +514,8 @@ export default function RegisterScreen() {
             value={telefone}
             onChangeText={setTelefone}
             keyboardType="phone-pad"
-            maxLength={15}
+            maxLength={20}
+            editable={etapaConfirmacao === 1}
           />
 
           {tipoConta === "motorista" && (
@@ -598,6 +717,99 @@ export default function RegisterScreen() {
             </Text>
           </TouchableOpacity>
 
+          {etapaConfirmacao === 2 && (
+            <View style={styles.verificationCard}>
+              {registrationToken ? (
+                <Text style={styles.verifiedMessage}>
+                  Telefone e email confirmados. Conclui a criação da conta.
+                </Text>
+              ) : (
+                <>
+                  <Text style={styles.verificationHeading}>
+                    Códigos de confirmação
+                  </Text>
+                  <Text style={styles.verificationDescription}>
+                    Os códigos são válidos por 5 minutos.
+                  </Text>
+
+                  <Text style={styles.codeLabel}>Código recebido por SMS</Text>
+                  <TextInput
+                    accessibilityLabel="Código de confirmação recebido por SMS"
+                    accessibilityHint="Introduz os 6 dígitos enviados para o telefone."
+                    autoComplete={
+                      Platform.OS === "android" ? "sms-otp" : "one-time-code"
+                    }
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    onChangeText={(valor) =>
+                      setCodigoTelefone(valor.replace(/\D/g, "").slice(0, 6))
+                    }
+                    placeholder="000000"
+                    placeholderTextColor="#A0A7B2"
+                    style={styles.codeInput}
+                    value={codigoTelefone}
+                  />
+
+                  <Text style={styles.codeLabel}>Código recebido por email</Text>
+                  <TextInput
+                    accessibilityLabel="Código de confirmação recebido por email"
+                    accessibilityHint="Introduz os 6 dígitos enviados para o email."
+                    autoComplete="one-time-code"
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    onChangeText={(valor) =>
+                      setCodigoEmail(valor.replace(/\D/g, "").slice(0, 6))
+                    }
+                    placeholder="000000"
+                    placeholderTextColor="#A0A7B2"
+                    style={styles.codeInput}
+                    value={codigoEmail}
+                  />
+                </>
+              )}
+
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={
+                  segundosReenvio > 0 ||
+                  reenviandoCodigos ||
+                  loading
+                }
+                onPress={reenviarCodigos}
+                style={styles.resendButton}
+              >
+                <Text
+                  style={[
+                    styles.resendText,
+                    segundosReenvio > 0 && styles.resendDisabled,
+                  ]}
+                >
+                  {reenviandoCodigos
+                    ? "A reenviar..."
+                    : segundosReenvio > 0
+                      ? `Pedir novos códigos em ${segundosReenvio}s`
+                      : "Reenviar códigos"}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => {
+                  setEtapaConfirmacao(1);
+                  setRegistrationId(null);
+                  setRegistrationToken(null);
+                  setCodigoTelefone("");
+                  setCodigoEmail("");
+                }}
+                style={styles.changeContactsButton}
+              >
+                <Text style={styles.changeContactsText}>
+                  Alterar telefone ou email
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           {/* BOTÃO CRIAR CONTA */}
           <TouchableOpacity
             style={[styles.registerButton, loading && styles.buttonDisabled]}
@@ -606,7 +818,13 @@ export default function RegisterScreen() {
             disabled={loading}
           >
             <Text style={styles.registerButtonText}>
-              {loading ? "A processar..." : "Criar a minha conta"}
+              {loading
+                ? "A processar..."
+                : etapaConfirmacao === 1
+                  ? "Enviar códigos"
+                  : registrationToken
+                    ? "Criar a minha conta"
+                    : "Confirmar códigos e criar conta"}
             </Text>
 
             {!loading && (
@@ -982,6 +1200,84 @@ const styles = StyleSheet.create({
   termsHighlight: {
     color: "#173B70",
     fontWeight: "800",
+  },
+
+  verificationCard: {
+    marginBottom: 22,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: "#F0F5FC",
+  },
+
+  verificationHeading: {
+    color: "#173B70",
+    fontSize: 16,
+    fontWeight: "900",
+  },
+
+  verificationDescription: {
+    color: "#687386",
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 5,
+    marginBottom: 16,
+  },
+
+  codeLabel: {
+    color: "#25364D",
+    fontSize: 13,
+    fontWeight: "700",
+    marginBottom: 8,
+  },
+
+  codeInput: {
+    minHeight: 52,
+    borderWidth: 1,
+    borderColor: "#DCE3ED",
+    borderRadius: 13,
+    backgroundColor: "#FFFFFF",
+    color: "#173B70",
+    fontSize: 22,
+    fontWeight: "800",
+    letterSpacing: 7,
+    textAlign: "center",
+    marginBottom: 16,
+  },
+
+  verifiedMessage: {
+    color: "#1C8B59",
+    fontSize: 14,
+    fontWeight: "700",
+    lineHeight: 21,
+    marginBottom: 8,
+  },
+
+  resendButton: {
+    minHeight: 42,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  resendText: {
+    color: "#173B70",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+
+  resendDisabled: {
+    color: "#8A93A1",
+  },
+
+  changeContactsButton: {
+    minHeight: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  changeContactsText: {
+    color: "#687386",
+    fontSize: 12,
+    fontWeight: "700",
   },
 
   // BOTÃO

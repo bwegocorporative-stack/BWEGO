@@ -309,6 +309,92 @@ exports.obterPerfil = async (req, res) => {
     }
 };
 
+exports.obterResumo = async (req, res) => {
+    const usuarioId = validarId(req.user?.id);
+    const inicio = new Date(req.query.inicio);
+    const fim = new Date(req.query.fim);
+    if (!usuarioId) {
+        return res.status(401).json({
+            sucesso: false,
+            mensagem: 'Utilizador não autenticado.'
+        });
+    }
+    if (
+        Number.isNaN(inicio.getTime()) ||
+        Number.isNaN(fim.getTime()) ||
+        fim <= inicio ||
+        fim.getTime() - inicio.getTime() > 26 * 60 * 60 * 1000
+    ) {
+        return res.status(400).json({
+            sucesso: false,
+            mensagem: 'Intervalo de datas inválido para o resumo diário.'
+        });
+    }
+
+    try {
+        const [motoristas] = await mysql.execute(
+            `SELECT id
+             FROM motoristas
+             WHERE usuario_id = ?
+             LIMIT 1`,
+            [usuarioId]
+        );
+        if (!motoristas.length) {
+            return res.status(404).json({
+                sucesso: false,
+                mensagem: 'Perfil de motorista não encontrado.'
+            });
+        }
+
+        const inicioSql = inicio.toISOString().slice(0, 19).replace('T', ' ');
+        const fimSql = fim.toISOString().slice(0, 19).replace('T', ' ');
+        const [viagens] = await mysql.execute(
+            `SELECT
+                COALESCE(SUM(estado = 'concluida'), 0) AS concluidas,
+                COALESCE(SUM(estado = 'cancelada'), 0) AS canceladas
+             FROM viagens
+             WHERE motorista_id = ?`,
+            [motoristas[0].id]
+        );
+        const [carteiras] = await mysql.execute(
+            `SELECT id, saldo
+             FROM carteiras
+             WHERE usuario_id = ?
+             LIMIT 1`,
+            [usuarioId]
+        );
+        let recebidoHoje = 0;
+        if (carteiras.length) {
+            const [creditos] = await mysql.execute(
+                `SELECT COALESCE(SUM(valor), 0) AS total
+                 FROM transacoes_carteira
+                 WHERE carteira_id = ?
+                   AND tipo = 'credito'
+                   AND criado_em >= ?
+                   AND criado_em < ?`,
+                [carteiras[0].id, inicioSql, fimSql]
+            );
+            recebidoHoje = Number(creditos[0]?.total || 0);
+        }
+
+        return res.status(200).json({
+            sucesso: true,
+            resumo: {
+                concluidas: Number(viagens[0]?.concluidas || 0),
+                canceladas: Number(viagens[0]?.canceladas || 0),
+                saldo: Number(carteiras[0]?.saldo || 0),
+                recebido_hoje: recebidoHoje
+            }
+        });
+    } catch (error) {
+        console.error('Erro ao carregar resumo do motorista:', error);
+        return res.status(500).json({
+            sucesso: false,
+            mensagem: 'Não foi possível carregar o resumo do motorista.'
+        });
+    }
+};
+
 // =====================================================
 // LISTAR TODOS OS MOTORISTAS
 // ADMINISTRADOR

@@ -3,6 +3,10 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const mysql = require("../config/db");
 const gestoresController = require("./gestoresController");
+const registrationVerificationService = require("../services/registrationVerificationService");
+const {
+  normalizarTelefone: normalizarTelefoneAngola,
+} = require("../utils/recovery");
 
 // ========================================
 // CONFIGURAÇÕES
@@ -126,18 +130,19 @@ exports.registar = async (req, res) => {
 
     // Validar telefone
     const telefoneLimpo = normalizarTelefone(telefone);
+    const telefoneAngolano = normalizarTelefoneAngola(telefoneLimpo);
 
-    if (!validarTelefone(telefoneLimpo)) {
+    if (!validarTelefone(telefoneLimpo) || !telefoneAngolano) {
       return res.status(400).json({
         sucesso: false,
-        mensagem: "Introduza um número de telefone válido.",
+        mensagem: "Introduza um número angolano válido (+244 9XXXXXXXX).",
       });
     }
 
     // Validar email
     const emailLimpo = normalizarEmail(email);
 
-    if (emailLimpo && (emailLimpo.length > 190 || !validarEmail(emailLimpo))) {
+    if (!emailLimpo || emailLimpo.length > 190 || !validarEmail(emailLimpo)) {
       return res.status(400).json({
         sucesso: false,
         mensagem: "Introduza um endereço de email válido.",
@@ -252,6 +257,24 @@ exports.registar = async (req, res) => {
       });
     }
 
+    const tokenConsumido =
+      await registrationVerificationService.consumeRegistrationToken(
+        conexao,
+        {
+          registrationToken: req.get("X-Registration-Token"),
+          email: emailLimpo,
+          telefone: telefoneLimpo,
+        },
+      );
+
+    if (!tokenConsumido) {
+      await conexao.rollback();
+      return res.status(401).json({
+        sucesso: false,
+        mensagem: "Confirme o telefone e o email antes de criar a conta.",
+      });
+    }
+
     // Registar utilizador
     // Só são aceites os tipos cliente e motorista; contas privilegiadas
     // nunca são atribuídas pelo formulário público.
@@ -262,10 +285,12 @@ exports.registar = async (req, res) => {
                 telefone,
                 senha_hash,
                 tipo,
+                email_verificado,
+                telefone_verificado,
                 foto_url,
                 foto_public_id,
                 ativo
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, TRUE)`,
+            ) VALUES (?, ?, ?, ?, ?, TRUE, TRUE, ?, ?, TRUE)`,
       [
         nomeLimpo,
         emailLimpo,

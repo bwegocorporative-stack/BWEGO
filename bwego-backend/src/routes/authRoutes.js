@@ -3,6 +3,7 @@ const { rateLimit } = require("express-rate-limit");
 
 const authController = require("../controllers/authController");
 const recoveryController = require("../controllers/recoveryController");
+const registrationVerificationController = require("../controllers/registrationVerificationController");
 const upload = require("../middlewares/upload");
 
 const router = express.Router();
@@ -31,6 +32,17 @@ const limitarRegisto = rateLimit({
   },
 });
 
+const limitarPedidoCodigosRegisto = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    sucesso: false,
+    mensagem: "Aguarde antes de pedir novos códigos.",
+  },
+});
+
 const limitarConfiguracaoAdmin = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 3,
@@ -54,7 +66,22 @@ const receberFoto = (req, res, next) => {
 };
 
 // Registar utilizador
-router.post("/registar", limitarRegisto, receberFoto, authController.registar);
+router.post(
+  "/registration/request-codes",
+  limitarPedidoCodigosRegisto,
+  registrationVerificationController.requestCodes,
+);
+router.post(
+  "/registration/verify-codes",
+  registrationVerificationController.verifyCodes,
+);
+router.post(
+  "/registar",
+  limitarRegisto,
+  registrationVerificationController.requireRegistrationToken,
+  receberFoto,
+  authController.registar,
+);
 
 // Configuração protegida do primeiro administrador
 router.get("/admin-setup/status", authController.estadoConfiguracaoAdmin);

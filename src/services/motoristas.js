@@ -60,3 +60,9 @@ export async function atualizarDisponibilidadeMotorista(disponibilidade) {
     body: JSON.stringify({ disponibilidade }),
   });
 }
+
+export async function obterResumoMotorista(inicio, fim) {
+  const parametros = new URLSearchParams({ inicio, fim });
+  const resultado = await requisitarMotoristas(`/resumo?${parametros.toString()}`);
+  return resultado.resumo;
+}

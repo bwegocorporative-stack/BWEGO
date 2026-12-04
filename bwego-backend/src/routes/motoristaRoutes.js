@@ -28,6 +28,11 @@ router.get(
     motoristaController.obterPerfil
 );
 
+router.get(
+    '/resumo',
+    motoristaController.obterResumo
+);
+
 // Atualizar dados do motorista
 router.put(
     '/perfil',

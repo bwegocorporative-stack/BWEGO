@@ -10,10 +10,19 @@ const adminMiddleware = require('../middlewares/adminMiddleware');
 const adminOuGestorMiddleware = require('../middlewares/adminOuGestorMiddleware');
 const upload = require('../middlewares/upload');
 const gestoresController = require('../controllers/gestoresController');
+const adminPaymentsController = require('../controllers/adminPaymentsController');
 
 router.use(authMiddleware);
 
 router.get('/dashboard', adminOuGestorMiddleware, adminController.obterDashboard);
+router.get('/pedidos', adminMiddleware, adminPaymentsController.listarPedidos);
+router.get('/pagamentos', adminMiddleware, adminPaymentsController.listarPagamentos);
+router.get('/transferencias', adminMiddleware, adminPaymentsController.listarTransferencias);
+router.patch(
+    '/pagamentos/:id/autorizar',
+    adminMiddleware,
+    adminPaymentsController.autorizarPagamento
+);
 router.get('/gestores', adminMiddleware, gestoresController.listar);
 router.post('/gestores', adminMiddleware, upload.single('imagem'), gestoresController.criar);
 router.put('/gestores/:id', adminMiddleware, upload.single('imagem'), gestoresController.atualizar);

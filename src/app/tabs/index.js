@@ -45,7 +45,7 @@ const services = [
     subtitle: "Supermercados",
     icon: "cart-outline",
     color: "#FFF5D9",
-    route: "/tabs/pedidos",
+    route: "/market",
   },
 ];
 

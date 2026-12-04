@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Linking,
   SafeAreaView,
@@ -20,6 +21,7 @@ import { obterToken, terminarSessao } from "../services/authSession";
 import {
   atualizarDisponibilidadeMotorista,
   atualizarLocalizacaoMotorista,
+  obterResumoMotorista,
 } from "../services/motoristas";
 import {
   aceitarViagemMotorista,
@@ -124,6 +126,12 @@ export default function MotoristaScreen() {
   const [pedidos, setPedidos] = useState([]);
   const [viagemAtiva, setViagemAtiva] = useState(null);
   const [historico, setHistorico] = useState([]);
+  const [resumo, setResumo] = useState({
+    concluidas: 0,
+    canceladas: 0,
+    saldo: 0,
+    recebidoHoje: 0,
+  });
   const [atualizandoDisponibilidade, setAtualizandoDisponibilidade] = useState(false);
   const [aAtualizarAtividade, setAAtualizarAtividade] = useState(false);
   const [acaoEmCurso, setAcaoEmCurso] = useState(null);
@@ -319,6 +327,33 @@ export default function MotoristaScreen() {
     if (!motoristaId || estadoAprovacao !== "aprovado") return undefined;
     let ativo = true;
 
+    const atualizarResumo = async () => {
+      try {
+        const inicio = new Date();
+        inicio.setHours(0, 0, 0, 0);
+        const fim = new Date(inicio);
+        fim.setDate(fim.getDate() + 1);
+        const resumoMotorista = await obterResumoMotorista(
+          inicio.toISOString(),
+          fim.toISOString()
+        );
+        if (!ativo) return;
+
+        setResumo({
+          concluidas: Number(resumoMotorista.concluidas || 0),
+          canceladas: Number(resumoMotorista.canceladas || 0),
+          saldo: Number(resumoMotorista.saldo || 0),
+          recebidoHoje: Number(resumoMotorista.recebido_hoje || 0),
+        });
+      } catch (error) {
+        if (ativo) {
+          setErroAtividade(
+            error.message || "Não foi possível carregar o resumo do motorista."
+          );
+        }
+      }
+    };
+
     const atualizar = async () => {
       await carregarAtividade();
       try {
@@ -341,8 +376,9 @@ export default function MotoristaScreen() {
       }
     };
 
+    void atualizarResumo();
     void atualizar();
-    const intervalo = setInterval(() => void carregarAtividade(), 12000);
+    const intervalo = setInterval(() => void atualizarResumo(), 30000);
     return () => {
       ativo = false;
       clearInterval(intervalo);
@@ -451,6 +487,10 @@ export default function MotoristaScreen() {
       if (novoEstado === "concluida") {
         const perfil = await buscarPerfil();
         if (perfil) setMotorista(perfil);
+        Alert.alert(
+          "Viagem concluída",
+          "Parabéns! A viagem foi finalizada com sucesso."
+        );
       }
     } catch (error) {
       setErroAtividade(
@@ -472,8 +512,8 @@ export default function MotoristaScreen() {
     }
   };
 
-  const ligarPassageiro = async () => {
-    const telefone = viagemAtiva?.passageiro_telefone;
+  const ligarPassageiro = async (viagem = viagemAtiva) => {
+    const telefone = viagem?.passageiro_telefone;
     if (!telefone) {
       setErroAtividade("O passageiro não tem um telefone disponível.");
       return;
@@ -669,6 +709,37 @@ export default function MotoristaScreen() {
               )}
             </View>
 
+            <View style={styles.summaryCard}>
+              <Text style={styles.sectionTitle}>Resumo das viagens</Text>
+              <View style={styles.summaryStats}>
+                <View style={styles.summaryStat}>
+                  <Text style={styles.summaryValue}>{resumo.concluidas}</Text>
+                  <Text style={styles.statLabel}>Concluídas</Text>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.summaryStat}>
+                  <Text style={[styles.summaryValue, styles.cancelledValue]}>
+                    {resumo.canceladas}
+                  </Text>
+                  <Text style={styles.statLabel}>Canceladas</Text>
+                </View>
+              </View>
+              <View style={styles.earningsRow}>
+                <View>
+                  <Text style={styles.statLabel}>Recebido hoje</Text>
+                  <Text style={styles.earningsValue}>
+                    {formatarKz(resumo.recebidoHoje)}
+                  </Text>
+                </View>
+                <View style={styles.walletBalance}>
+                  <Text style={styles.statLabel}>Saldo Bwé Go Wallet</Text>
+                  <Text style={styles.walletBalanceValue}>
+                    {formatarKz(resumo.saldo)}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
             <View style={styles.mapCard}>
               <View style={styles.sectionHeader}>
                 <View>
@@ -677,7 +748,7 @@ export default function MotoristaScreen() {
                     {viagemAtiva
                       ? "Acompanhe o ponto de recolha e o destino."
                       : disponivel
-                        ? "Pedidos imediatos até 10 km de ti."
+                        ? "Pedidos imediatos até 5 km de ti."
                         : "Fica online para receber pedidos próximos."}
                   </Text>
                 </View>
@@ -776,6 +847,16 @@ export default function MotoristaScreen() {
                     <Text style={styles.mutedText}>
                       {viagemAtiva.numero_passageiros || 1} passageiro(s)
                     </Text>
+                    {!!viagemAtiva.passageiro_telefone && (
+                      <TouchableOpacity
+                        onPress={() => void ligarPassageiro(viagemAtiva)}
+                        accessibilityRole="link"
+                      >
+                        <Text style={styles.phoneLink}>
+                          {viagemAtiva.passageiro_telefone}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                   <TouchableOpacity
                     style={styles.contactButton}
@@ -879,7 +960,15 @@ export default function MotoristaScreen() {
                     <View key={pedido.id} style={styles.requestCard}>
                       <View style={styles.requestTop}>
                         <View style={styles.requestPassengerIcon}>
-                          <Ionicons name="person-outline" size={19} color="#173B70" />
+                          {pedido.passageiro_foto_url ? (
+                            <Image
+                              source={{ uri: pedido.passageiro_foto_url }}
+                              style={styles.requestPassengerImage}
+                              resizeMode="cover"
+                            />
+                          ) : (
+                            <Ionicons name="person-outline" size={19} color="#173B70" />
+                          )}
                         </View>
                         <View style={styles.identityText}>
                           <Text style={styles.passengerName}>
@@ -888,6 +977,16 @@ export default function MotoristaScreen() {
                           <Text style={styles.mutedText}>
                             {formatarDistancia(pedido.distancia_motorista_km)} · {formatarData(pedido.data_solicitacao)}
                           </Text>
+                          {!!pedido.passageiro_telefone && (
+                            <TouchableOpacity
+                              onPress={() => void ligarPassageiro(pedido)}
+                              accessibilityRole="link"
+                            >
+                              <Text style={styles.phoneLink}>
+                                {pedido.passageiro_telefone}
+                              </Text>
+                            </TouchableOpacity>
+                          )}
                         </View>
                         <Text style={styles.price}>{formatarKz(pedido.preco_estimado)}</Text>
                       </View>
@@ -993,6 +1092,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
   headerText: {
     flex: 1,
@@ -1145,6 +1245,52 @@ const styles = StyleSheet.create({
     height: 30,
     backgroundColor: "#E7EAF0",
   },
+  summaryCard: {
+    padding: 16,
+    borderRadius: 18,
+    backgroundColor: "#FFFFFF",
+    gap: 14,
+  },
+  summaryStats: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+  },
+  summaryStat: {
+    flex: 1,
+    alignItems: "center",
+  },
+  summaryValue: {
+    color: "#1C8B59",
+    fontSize: 22,
+    fontWeight: "900",
+  },
+  cancelledValue: {
+    color: "#D92D20",
+  },
+  earningsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#EEF1F5",
+    paddingTop: 12,
+  },
+  earningsValue: {
+    color: "#173B70",
+    fontSize: 16,
+    fontWeight: "900",
+    marginTop: 4,
+  },
+  walletBalance: {
+    alignItems: "flex-end",
+  },
+  walletBalanceValue: {
+    color: "#173B70",
+    fontSize: 14,
+    fontWeight: "800",
+    marginTop: 4,
+  },
   availabilityButton: {
     flex: 1,
     minHeight: 42,
@@ -1270,6 +1416,18 @@ const styles = StyleSheet.create({
     backgroundColor: "#E8EEF7",
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  requestPassengerImage: {
+    width: "100%",
+    height: "100%",
+  },
+  phoneLink: {
+    color: "#1769AA",
+    fontSize: 12,
+    fontWeight: "700",
+    textDecorationLine: "underline",
+    marginTop: 3,
   },
   passengerName: {
     color: "#173B70",

@@ -573,6 +573,8 @@ exports.listarDisponiveis = async (req, res) => {
             `SELECT
                 proximos.id,
                 proximos.passageiro_nome,
+                proximos.passageiro_telefone,
+                proximos.passageiro_foto_url,
                 proximos.origem_nome,
                 proximos.origem_endereco,
                 proximos.origem_latitude,
@@ -593,6 +595,8 @@ exports.listarDisponiveis = async (req, res) => {
                 SELECT
                     v.id,
                     u.nome AS passageiro_nome,
+                    u.telefone AS passageiro_telefone,
+                    u.foto_url AS passageiro_foto_url,
                     v.origem_nome,
                     v.origem_endereco,
                     v.origem_latitude,

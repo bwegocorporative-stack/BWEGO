@@ -44,6 +44,7 @@ const itensPedidosRoutes = require('./routes/itensPedidosRoutes');
 // Pagamentos
 const pagamentosRoutes = require('./routes/pagamentosRoutes');
 const carteiraRoutes = require('./routes/carteiraRoutes');
+const marketRoutes = require('./routes/marketRoutes');
 
 // ============================================
 // MIDDLEWARES
@@ -187,6 +188,7 @@ app.use('/api/itens-pedidos', itensPedidosRoutes);
 // Pagamentos
 app.use('/api/pagamentos', pagamentosRoutes);
 app.use('/api/carteira', carteiraRoutes);
+app.use('/api/market', marketRoutes);
 
 // ============================================
 // ROTA NÃO ENCONTRADA
