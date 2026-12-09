@@ -2,7 +2,11 @@
   "expo": {
     "name": "BWÉ GO",
     "slug": "bwego",
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/logo-app.png",
@@ -26,7 +30,14 @@
     },
     "plugins": [
       "expo-router",
-      "@maplibre/maplibre-react-native",
+      [
+        "@maplibre/maplibre-react-native",
+        {
+          "android": {
+           "nativeVariant": "opengl"
+          }
+        }
+      ],
       [
         "expo-image-picker",
         {
@@ -48,7 +59,8 @@
           "resizeMode": "contain"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -20,6 +20,7 @@ import {
 import {
   atualizarFotoPerfil,
   limparSessaoTemporariaGaleria,
+  obterUsuario,
 } from "../services/authSession";
 
 export default function RootLayout() {
@@ -78,13 +79,18 @@ export default function RootLayout() {
     fotoProcessada.current = true;
 
     const enviarFoto = async () => {
+      let rotaPerfil = "/tabs/perfil";
       try {
+        const usuario = await obterUsuario();
+        if (usuario?.tipo === "motorista") {
+          rotaPerfil = "/tabs_motoristas/perfil";
+        }
         await atualizarFotoPerfil(fotoPendente);
 
-        router.replace("/tabs/perfil");
+        router.replace(rotaPerfil);
         Alert.alert("Foto atualizada", "A tua foto de perfil foi atualizada.");
       } catch (error) {
-        router.replace("/tabs/perfil");
+        router.replace(rotaPerfil);
         Alert.alert(
           "Não foi possível atualizar a foto",
           error.message || "Tenta novamente.",
@@ -128,6 +134,7 @@ export default function RootLayout() {
         <Stack.Screen name="login" />
         <Stack.Screen name="register" />
         <Stack.Screen name="motorista" />
+        <Stack.Screen name="tabs_motoristas" />
         <Stack.Screen name="admin/index" />
         <Stack.Screen name="admin/login" />
         <Stack.Screen name="recovery" />

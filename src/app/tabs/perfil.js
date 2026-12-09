@@ -34,7 +34,7 @@ const contarBytesUtf8 = (valor) =>
     return total + (codigo <= 0x7f ? 1 : codigo <= 0x7ff ? 2 : codigo <= 0xffff ? 3 : 4);
   }, 0);
 
-export default function Perfil() {
+export default function Perfil({ modoMotorista = false } = {}) {
   const [usuario, setUsuario] = useState(null);
   const [editarVisivel, setEditarVisivel] = useState(false);
   const [guardarAlteracoes, setGuardarAlteracoes] = useState(false);
@@ -121,7 +121,9 @@ export default function Perfil() {
       titulo: "Carteira",
       descricao: "Consultar saldo e pagamentos",
       icon: "card-outline",
-      pagina: "/tabs/carteira",
+      pagina: modoMotorista
+        ? "/tabs_motoristas/carteira"
+        : "/tabs/carteira",
     },
     {
       titulo: "Segurança e privacidade",
@@ -131,16 +133,24 @@ export default function Perfil() {
     },
     {
       titulo: "As minhas viagens",
-      descricao: "Pedir uma viagem ou consultar o histórico",
+      descricao: modoMotorista
+        ? "Consultar viagens e pedidos de trabalho"
+        : "Pedir uma viagem ou consultar o histórico",
       icon: "car-outline",
-      pagina: "/tabs/viagens",
+      pagina: modoMotorista
+        ? "/tabs_motoristas/viagens"
+        : "/tabs/viagens",
     },
-    {
-      titulo: "Os meus pedidos",
-      descricao: "Acompanhar encomendas",
-      icon: "receipt-outline",
-      pagina: "/tabs/pedidos",
-    },
+    ...(!modoMotorista
+      ? [
+          {
+            titulo: "Os meus pedidos",
+            descricao: "Acompanhar encomendas",
+            icon: "receipt-outline",
+            pagina: "/tabs/pedidos",
+          },
+        ]
+      : []),
     {
       titulo: "Sobre o Bwé-Go",
       descricao: "Informações sobre a aplicação",

@@ -69,7 +69,9 @@ export default function LoginScreen() {
       }
 
       await guardarSessao(resultado.token, resultado.usuario, lembrar);
-      router.replace(tipo === "motorista" ? "/motorista" : "/tabs");
+      router.replace(
+        tipo === "motorista" ? "/tabs_motoristas/viagens" : "/tabs",
+      );
     } catch (error) {
       Alert.alert(
         "Erro ao iniciar sessão",

@@ -42,6 +42,12 @@ router.get(
     viagemController.geocodificarLocalizacao
 );
 
+// Pesquisar um endereço e obter as coordenadas
+router.get(
+    '/localizacao/pesquisa',
+    viagemController.geocodificarEndereco
+);
+
 // Atualizar localização GPS do motorista
 router.patch(
     '/localizacao',

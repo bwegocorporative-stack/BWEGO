@@ -32,6 +32,7 @@ const viagensRoutes = require('./routes/viagemRoutes');
 
 // Logística
 const entregasRoutes = require('./routes/entregaRoutes');
+const deliveryRequestsRoutes = require('./routes/deliveryRequestsRoutes');
 
 // Parceiros e produtos
 const parceirosRoutes = require('./routes/parceirosRoute');
@@ -172,6 +173,7 @@ app.use('/api/viagens', viagensRoutes);
 
 // Entregas
 app.use('/api/entregas', entregasRoutes);
+app.use('/api/delivery', deliveryRequestsRoutes);
 
 // Parceiros
 app.use('/api/parceiros', parceirosRoutes);

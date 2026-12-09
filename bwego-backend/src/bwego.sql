@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1:3306
--- Tempo de geração: 03/12/2026 às 14:44
+-- Tempo de geração: 09/12/2026 às 12:55
 -- Versão do servidor: 8.4.7
 -- Versão do PHP: 8.3.28
 
@@ -20,6 +20,19 @@ SET time_zone = "+00:00";
 --
 -- Banco de dados: `bwego`
 --
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `auth_session_versions`
+--
+
+DROP TABLE IF EXISTS `auth_session_versions`;
+CREATE TABLE IF NOT EXISTS `auth_session_versions` (
+  `user_id` bigint UNSIGNED NOT NULL,
+  `version` int UNSIGNED NOT NULL DEFAULT '0',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -70,9 +83,10 @@ CREATE TABLE IF NOT EXISTS `carteiras` (
 --
 
 INSERT INTO `carteiras` (`id`, `usuario_id`, `saldo`, `moeda`, `estado`, `criado_em`, `atualizado_em`) VALUES
-(8, 3, 0.00, 'AOA', 'ativa', '2026-11-07 10:33:00', '2026-11-07 10:33:00'),
+(8, 3, 500.00, 'AOA', 'ativa', '2026-11-07 10:33:00', '2026-12-08 16:41:06'),
 (11, 1, 100.00, 'AOA', 'ativa', '2026-11-07 10:34:47', '2026-11-07 10:34:47'),
-(12, 2, 0.00, 'AOA', 'ativa', '2026-11-07 10:34:47', '2026-11-07 10:34:47');
+(12, 2, 0.00, 'AOA', 'ativa', '2026-11-07 10:34:47', '2026-11-07 10:34:47'),
+(68, 4, 20000.00, 'AOA', 'ativa', '2026-12-08 14:49:56', '2026-12-08 16:42:44');
 
 -- --------------------------------------------------------
 
@@ -90,14 +104,15 @@ CREATE TABLE IF NOT EXISTS `categorias_produtos` (
   `criado_em` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_categorias_parceiro` (`parceiro_id`,`ativo`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Despejando dados para a tabela `categorias_produtos`
 --
 
 INSERT INTO `categorias_produtos` (`id`, `parceiro_id`, `nome`, `descricao`, `ativo`, `criado_em`) VALUES
-(1, NULL, 'ARROZ', 'Arroz Tio Lucas 1KG', 1, '2026-11-07 14:36:40');
+(1, NULL, 'ARROZ', 'Arroz Tio Lucas 1KG', 1, '2026-11-07 14:36:40'),
+(2, NULL, 'Massas', 'Massas em cereais', 1, '2026-12-08 13:22:40');
 
 -- --------------------------------------------------------
 
@@ -163,6 +178,39 @@ CREATE TABLE IF NOT EXISTS `cupons_utilizados` (
   KEY `fk_cupons_utilizados_pedido` (`pedido_id`),
   KEY `idx_cupom_utilizado_usuario` (`usuario_id`,`utilizado_em`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `delivery_solicitacoes`
+--
+
+DROP TABLE IF EXISTS `delivery_solicitacoes`;
+CREATE TABLE IF NOT EXISTS `delivery_solicitacoes` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `codigo_pedido` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `usuario_id` bigint UNSIGNED NOT NULL,
+  `nome_produto` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `descricao` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `foto_url` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `estado` enum('aguardando_aprovacao','aguardando_confirmacao','em_preparacao','cancelado') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'aguardando_aprovacao',
+  `preco` decimal(12,2) DEFAULT NULL,
+  `resposta_admin` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `codigo_pedido` (`codigo_pedido`),
+  KEY `idx_delivery_solicitacoes_usuario` (`usuario_id`),
+  KEY `idx_delivery_solicitacoes_estado` (`estado`),
+  KEY `idx_delivery_solicitacoes_data` (`created_at`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Despejando dados para a tabela `delivery_solicitacoes`
+--
+
+INSERT INTO `delivery_solicitacoes` (`id`, `codigo_pedido`, `usuario_id`, `nome_produto`, `descricao`, `foto_url`, `estado`, `preco`, `resposta_admin`, `created_at`, `updated_at`) VALUES
+(1, 'PED-20261208-10831A7AA2611E82', 3, 'PIZZA', '4 CAIXA DE PIZZA.\r\n\r\nCazenga para viana', 'https://res.cloudinary.com/mjithijq/image/upload/v1796731235/bwego/delivery/iuqmgelpnv9m77ert2s8.jpg', 'em_preparacao', 4500.00, 'Deve pagar o valor para confirmar a viagem.', '2026-12-08 12:00:35', '2026-12-08 12:02:57');
 
 -- --------------------------------------------------------
 
@@ -347,7 +395,7 @@ CREATE TABLE IF NOT EXISTS `gestores` (
 --
 
 INSERT INTO `gestores` (`id`, `nome`, `telefone`, `email`, `funcao`, `foto_url`, `foto_public_id`, `senha_hash`, `ativo`, `ultimo_login`, `criado_em`, `atualizado_em`) VALUES
-(1, 'Luís Bombo', '943174558', 'luisbombo@gmail.com', 'Gestor de Sistema', 'https://res.cloudinary.com/mjithijq/image/upload/v1794075661/bwego/perfis/1794075657808-572335244.jpg', 'bwego/perfis/1794075657808-572335244', '$2b$12$jJDmgBtzkSzc7NZY70mFru3lI/C3Sn2jO0G78nu2ZHfM6Z2Dkv2cG', 1, NULL, '2026-11-07 18:11:35', '2026-11-07 18:20:59'),
+(1, 'Luís Bombo', '943174558', 'luisbombo@gmail.com', 'Gestor de Sistema', 'https://res.cloudinary.com/mjithijq/image/upload/v1796738426/bwego/perfis/1796738423433-479792626.jpg', 'bwego/perfis/1796738423433-479792626', '$2b$12$jJDmgBtzkSzc7NZY70mFru3lI/C3Sn2jO0G78nu2ZHfM6Z2Dkv2cG', 1, NULL, '2026-11-07 18:11:35', '2026-12-08 14:00:26'),
 (2, 'Lúcio  Leitão', '937006822', 'lucioaguinaldogaspar9@gmail.com', 'Gestor de Sistema', 'https://res.cloudinary.com/mjithijq/image/upload/v1794075700/bwego/perfis/1794075697099-219037424.jpg', 'bwego/perfis/1794075697099-219037424', '$2b$12$82PyFLcdAARNBnhiKKddBuspioDe9zjXyF2DZXHN6U1tappx7ehMy', 1, '2026-11-13 06:56:43', '2026-11-07 18:14:54', '2026-11-13 05:56:43');
 
 -- --------------------------------------------------------
@@ -522,6 +570,7 @@ CREATE TABLE IF NOT EXISTS `motoristas` (
   `total_viagens` int UNSIGNED DEFAULT '0',
   `latitude` decimal(10,8) DEFAULT NULL,
   `longitude` decimal(11,8) DEFAULT NULL,
+  `localizacao_atualizada_em` timestamp NULL DEFAULT NULL,
   `data_cadastro` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `data_atualizacao` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -538,9 +587,9 @@ CREATE TABLE IF NOT EXISTS `motoristas` (
 -- Despejando dados para a tabela `motoristas`
 --
 
-INSERT INTO `motoristas` (`id`, `usuario_id`, `numero_carta_conducao`, `categoria_carta`, `validade_carta`, `numero_bi`, `data_nascimento`, `marca_veiculo`, `modelo_veiculo`, `matricula`, `cor_veiculo`, `ano_veiculo`, `capacidade_passageiros`, `documento_bi`, `documento_carta`, `documento_veiculo`, `foto_motorista`, `estado_aprovacao`, `disponibilidade`, `avaliacao_media`, `total_viagens`, `latitude`, `longitude`, `data_cadastro`, `data_atualizacao`) VALUES
-(1, 2, 'TESTE-CARTA-1793980441888', 'B', '2030-12-31', 'TESTE-BI-1793980441888', '1990-01-01', 'Toyota', 'Corolla', 'TESTE-80441888', 'Branco', '2020', 4, NULL, NULL, NULL, NULL, 'aprovado', 'offline', 0.00, 0, NULL, NULL, '2026-11-06 15:54:03', '2026-11-21 11:24:05'),
-(2, 4, 'LD-45-60-21', 'c', '2030-12-14', '010054123456', '1999-12-05', 'Suzuki S-presso', 'Toyota', 'LDA-91-41-AL', 'Cinzento Escuro', '2025', 4, NULL, NULL, NULL, NULL, 'aprovado', 'offline', 0.00, 0, NULL, NULL, '2026-11-07 11:24:01', '2026-11-09 21:44:10');
+INSERT INTO `motoristas` (`id`, `usuario_id`, `numero_carta_conducao`, `categoria_carta`, `validade_carta`, `numero_bi`, `data_nascimento`, `marca_veiculo`, `modelo_veiculo`, `matricula`, `cor_veiculo`, `ano_veiculo`, `capacidade_passageiros`, `documento_bi`, `documento_carta`, `documento_veiculo`, `foto_motorista`, `estado_aprovacao`, `disponibilidade`, `avaliacao_media`, `total_viagens`, `latitude`, `longitude`, `localizacao_atualizada_em`, `data_cadastro`, `data_atualizacao`) VALUES
+(1, 2, 'TESTE-CARTA-1793980441888', 'B', '2030-12-31', 'TESTE-BI-1793980441888', '1990-01-01', 'Toyota', 'Corolla', 'TESTE-80441888', 'Branco', '2020', 4, NULL, NULL, NULL, NULL, 'aprovado', 'offline', 0.00, 0, NULL, NULL, NULL, '2026-11-06 15:54:03', '2026-12-08 09:16:49'),
+(2, 4, 'LD-45-60-21', 'c', '2030-12-14', '010054123456', '1999-12-05', 'Suzuki S-presso', 'Toyota', 'LDA-91-41-AL', 'Cinzento Escuro', '2025', 4, NULL, NULL, NULL, NULL, 'aprovado', 'ocupado', 0.00, 1, -8.96782234, 13.25659633, '2026-12-08 19:04:26', '2026-11-07 11:24:01', '2026-12-08 19:04:26');
 
 -- --------------------------------------------------------
 
@@ -609,7 +658,10 @@ CREATE TABLE IF NOT EXISTS `pagamentos` (
 --
 
 INSERT INTO `pagamentos` (`id`, `codigo_pagamento`, `usuario_id`, `pedido_id`, `viagem_id`, `tipo_servico`, `valor`, `taxa_servico`, `desconto`, `valor_total`, `moeda`, `metodo_pagamento`, `estado`, `referencia_transacao`, `provedor_pagamento`, `descricao`, `comprovativo_url`, `motivo_falha`, `motivo_reembolso`, `data_pagamento`, `data_reembolso`, `created_at`, `updated_at`) VALUES
-(3, 'PAG-20261107-B106E32A837A63E2', 3, NULL, NULL, 'outro', 500.00, 0.00, 0.00, 500.00, 'AOA', 'multicaixa_express', 'pendente', 'PAG-20261107-B106E32A837A63E2', 'bwego_wallet', 'Recarga de carteira', NULL, NULL, NULL, NULL, NULL, '2026-11-07 10:37:23', '2026-11-07 10:37:23');
+(3, 'PAG-20261107-B106E32A837A63E2', 3, NULL, NULL, 'outro', 500.00, 0.00, 0.00, 500.00, 'AOA', 'multicaixa_express', 'pago', 'PAG-20261107-B106E32A837A63E2', 'bwego_wallet', 'Recarga de carteira', NULL, NULL, NULL, '2026-12-08 13:13:05', NULL, '2026-11-07 10:37:23', '2026-12-08 12:13:05'),
+(4, 'TRF-20261208-BFE955962E0A884F', 3, NULL, NULL, 'outro', 200.00, 0.00, 0.00, 200.00, 'AOA', 'carteira', 'pago', 'TRF-20261208-BFE955962E0A884F', NULL, 'Transferência para Jordão Dos Santos', NULL, NULL, NULL, '2026-12-08 17:38:26', NULL, '2026-12-08 16:38:26', '2026-12-08 16:38:26'),
+(5, 'TRF-20261208-88515EC029EC13B2', 4, NULL, NULL, 'outro', 200.00, 0.00, 0.00, 200.00, 'AOA', 'carteira', 'pago', 'TRF-20261208-88515EC029EC13B2', NULL, 'Transferência para Augusto Firmino', NULL, NULL, NULL, '2026-12-08 17:41:06', NULL, '2026-12-08 16:41:06', '2026-12-08 16:41:06'),
+(6, 'PAG-20261208-4085E124FC50DDE0', 4, NULL, NULL, 'outro', 20000.00, 0.00, 0.00, 20000.00, 'AOA', 'multicaixa_express', 'pago', 'PAG-20261208-4085E124FC50DDE0', 'bwego_wallet', 'Recarga de carteira', NULL, NULL, NULL, '2026-12-08 17:42:44', NULL, '2026-12-08 16:41:38', '2026-12-08 16:42:44');
 
 -- --------------------------------------------------------
 
@@ -716,7 +768,7 @@ CREATE TABLE IF NOT EXISTS `pedidos` (
   KEY `idx_pedidos_estado` (`estado`),
   KEY `idx_pedidos_tipo` (`tipo`),
   KEY `idx_pedidos_data` (`created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -759,14 +811,15 @@ CREATE TABLE IF NOT EXISTS `produtos` (
   KEY `idx_produto_estado` (`estado`),
   KEY `idx_produto_preco` (`preco`),
   KEY `idx_produto_destaque` (`destaque`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Despejando dados para a tabela `produtos`
 --
 
 INSERT INTO `produtos` (`id`, `parceiro_id`, `codigo_produto`, `nome`, `slug`, `descricao`, `categoria`, `subcategoria`, `preco`, `preco_promocional`, `moeda`, `quantidade_stock`, `stock_minimo`, `controlar_stock`, `marca`, `unidade_medida`, `peso`, `imagem_principal`, `estado`, `destaque`, `observacoes`, `total_vendas`, `total_visualizacoes`, `data_cadastro`, `data_atualizacao`) VALUES
-(1, 1, '1234567890', 'ARROZ TIO LUCAS', NULL, 'O Arroz Tio Lucas não pertence à Arreiou, mas sim ao Carrinho Group, sendo uma das marcas de produção nacional mais conhecidas e consumidas em Angola.', 'ARROZ', NULL, 1000.00, 900.00, 'AOA', 0, 0, 1, NULL, '', NULL, 'https://res.cloudinary.com/mjithijq/image/upload/v1794064048/bwego/perfis/1794064045258-985098363.jpg', 'ativo', 0, NULL, 0, 0, '2026-11-07 15:07:27', '2026-11-07 15:07:27');
+(1, 1, '1234567890', 'ARROZ TIO LUCAS', NULL, 'O Arroz Tio Lucas não pertence à Arreiou, mas sim ao Carrinho Group, sendo uma das marcas de produção nacional mais conhecidas e consumidas em Angola.', 'ARROZ', NULL, 1000.00, 900.00, 'AOA', 0, 0, 1, NULL, '', NULL, 'https://res.cloudinary.com/mjithijq/image/upload/v1794064048/bwego/perfis/1794064045258-985098363.jpg', 'ativo', 0, NULL, 0, 0, '2026-11-07 15:07:27', '2026-11-07 15:07:27'),
+(2, 1, NULL, 'Massa Sparguete', NULL, 'Massa Sparguete\r\n1x20 pc', 'Massas', NULL, 5400.00, 5100.00, 'AOA', 0, 0, 1, NULL, '', NULL, 'https://res.cloudinary.com/mjithijq/image/upload/v1796736315/bwego/perfis/1796736313364-143211980.jpg', 'ativo', 0, NULL, 0, 0, '2026-12-08 13:25:15', '2026-12-08 13:25:15');
 
 -- --------------------------------------------------------
 
@@ -830,7 +883,19 @@ CREATE TABLE IF NOT EXISTS `transacoes_carteira` (
   PRIMARY KEY (`id`),
   KEY `fk_transacoes_pagamento` (`pagamento_id`),
   KEY `idx_transacoes_carteira_data` (`carteira_id`,`criado_em`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Despejando dados para a tabela `transacoes_carteira`
+--
+
+INSERT INTO `transacoes_carteira` (`id`, `carteira_id`, `pagamento_id`, `tipo`, `valor`, `saldo_anterior`, `saldo_posterior`, `descricao`, `referencia`, `criado_em`) VALUES
+(3, 8, 3, 'credito', 500.00, 0.00, 500.00, 'Recarga Bwé Go Wallet autorizada', 'PAG-20261107-B106E32A837A63E2', '2026-12-08 12:13:05'),
+(4, 8, 4, 'debito', 200.00, 500.00, 300.00, 'Transferência enviada para Jordão Dos Santos', 'TRF-20261208-BFE955962E0A884F', '2026-12-08 16:38:26'),
+(5, 68, 4, 'credito', 200.00, 0.00, 200.00, 'Transferência recebida', 'TRF-20261208-BFE955962E0A884F', '2026-12-08 16:38:26'),
+(6, 68, 5, 'debito', 200.00, 200.00, 0.00, 'Transferência enviada para Augusto Firmino', 'TRF-20261208-88515EC029EC13B2', '2026-12-08 16:41:06'),
+(7, 8, 5, 'credito', 200.00, 300.00, 500.00, 'Transferência recebida', 'TRF-20261208-88515EC029EC13B2', '2026-12-08 16:41:06'),
+(8, 68, 6, 'credito', 20000.00, 0.00, 20000.00, 'Recarga Bwé Go Wallet autorizada', 'PAG-20261208-4085E124FC50DDE0', '2026-12-08 16:42:44');
 
 -- --------------------------------------------------------
 
@@ -897,9 +962,9 @@ CREATE TABLE IF NOT EXISTS `usuarios` (
 INSERT INTO `usuarios` (`id`, `nome`, `email`, `telefone`, `senha_hash`, `tipo`, `foto_url`, `foto_public_id`, `email_verificado`, `telefone_verificado`, `ativo`, `ultimo_login`, `criado_em`, `atualizado_em`) VALUES
 (1, 'Mário Manuel', 'mariomanuel@gmail.com', '921212324', '$2b$12$wG6d.BR2TK.t4uedqcv0pOX1YArsZztU9zt3Bb5jJBeO/DHVs..MC', 'cliente', 'https://res.cloudinary.com/mjithijq/image/upload/v1794076559/bwego/perfis/1794076555299-934723986.jpg', 'bwego/perfis/1794076555299-934723986', 0, 0, 1, '2026-11-06 17:37:08', '2026-11-06 15:53:51', '2026-11-07 18:35:57'),
 (2, 'Motorista Teste Integracao', 'motoristateste@gmail.com', '9983980441888', '$2b$12$YPfklAHBbzS3OeK4PbofDOPemcQCDpJakPh.myRedX/dPsJq3Tuni', 'motorista', NULL, NULL, 0, 0, 1, '2026-11-06 17:20:09', '2026-11-06 15:54:03', '2026-11-07 18:24:10'),
-(3, 'Augusto Firmino', 'gugufirmino1@gmail.com', '942081324', '$2b$12$HnKHnhvb6vnSUUuk1wbyzOfzt1HU8X5ABqSSj.dFX60x/o4E6ue2m', 'cliente', 'https://res.cloudinary.com/mjithijq/image/upload/v1794046961/bwego/perfis/1794046958467-764305391.jpg', 'bwego/perfis/1794046958467-764305391', 0, 0, 1, '2026-11-24 11:31:18', '2026-11-06 16:06:56', '2026-11-24 10:31:18'),
-(4, 'Jordão Dos Santos', 'jordao@gmail.com', '923456789', '$2b$12$ZRVkxCv3N6HQ5l65gL39.O8bjmAcY1gpHWbBH5tmtq1fmcAj9UsZi', 'motorista', 'https://res.cloudinary.com/mjithijq/image/upload/v1794050641/bwego/perfis/1794050638110-871245788.jpg', 'bwego/perfis/1794050638110-871245788', 0, 0, 1, '2026-11-11 10:11:13', '2026-11-07 11:24:01', '2026-11-11 09:11:13'),
-(5, 'BWÉ GO CORPORATIVE', 'bwegocorporative@gmail.com', '924222742', '$2b$12$FgMC4bKrEl54ObcIyKcwIuQXoPw3RRQuvnMOlYdOuAz7c0tR5Zx6O', 'admin', NULL, NULL, 0, 0, 1, '2026-11-24 11:30:51', '2026-11-07 12:39:39', '2026-11-24 10:30:51');
+(3, 'Augusto Firmino', 'gugufirmino1@gmail.com', '942081324', '$2b$12$HnKHnhvb6vnSUUuk1wbyzOfzt1HU8X5ABqSSj.dFX60x/o4E6ue2m', 'cliente', 'https://res.cloudinary.com/mjithijq/image/upload/v1796744746/bwego/perfis/1796744741990-897084865.jpg', 'bwego/perfis/1796744741990-897084865', 0, 0, 1, '2026-12-08 17:37:44', '2026-11-06 16:06:56', '2026-12-08 16:37:44'),
+(4, 'Jordão Dos Santos', 'jordao@gmail.com', '923456789', '$2b$12$ZRVkxCv3N6HQ5l65gL39.O8bjmAcY1gpHWbBH5tmtq1fmcAj9UsZi', 'motorista', 'https://res.cloudinary.com/mjithijq/image/upload/v1794050641/bwego/perfis/1794050638110-871245788.jpg', 'bwego/perfis/1794050638110-871245788', 0, 0, 1, '2026-12-08 16:02:13', '2026-11-07 11:24:01', '2026-12-08 15:02:13'),
+(5, 'BWÉ GO CORPORATIVE', 'bwegocorporative@gmail.com', '924222742', '$2b$12$FgMC4bKrEl54ObcIyKcwIuQXoPw3RRQuvnMOlYdOuAz7c0tR5Zx6O', 'admin', NULL, NULL, 0, 0, 1, '2026-12-07 13:08:18', '2026-11-07 12:39:39', '2026-12-07 12:08:18');
 
 -- --------------------------------------------------------
 
@@ -980,7 +1045,7 @@ CREATE TABLE IF NOT EXISTS `viagens` (
   KEY `idx_viagem_pagamento` (`estado_pagamento`),
   KEY `idx_viagem_data` (`data_solicitacao`),
   KEY `idx_viagem_agendada` (`data_agendada`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Despejando dados para a tabela `viagens`
@@ -988,11 +1053,19 @@ CREATE TABLE IF NOT EXISTS `viagens` (
 
 INSERT INTO `viagens` (`id`, `usuario_id`, `motorista_id`, `origem_nome`, `origem_endereco`, `origem_latitude`, `origem_longitude`, `destino_nome`, `destino_endereco`, `destino_latitude`, `destino_longitude`, `distancia_km`, `duracao_estimada_minutos`, `duracao_real_minutos`, `tipo_viagem`, `categoria`, `data_agendada`, `numero_passageiros`, `preco_estimado`, `preco_final`, `taxa_plataforma`, `moeda`, `estado`, `motivo_cancelamento`, `cancelado_por`, `estado_pagamento`, `metodo_pagamento`, `avaliacao_passageiro`, `comentario_passageiro`, `avaliacao_motorista`, `comentario_motorista`, `data_solicitacao`, `data_aceite`, `data_inicio`, `data_conclusao`, `data_cancelamento`, `data_atualizacao`) VALUES
 (2, 3, NULL, 'Município do Cazenga', 'Grafanil Bar, Município do Cazenga, Luanda, Angola', -8.85383040, 13.30260650, 'Luanda, Município do Kilamba Kiaxi, Angola', 'Luanda, Município do Kilamba Kiaxi, Angola', -8.85747759, 13.28838732, 2.10, 6, NULL, 'imediata', 'economico', NULL, 1, 1500.00, NULL, 0.00, 'AOA', 'cancelada', 'Sem motivo informado.', 'passageiro', 'pendente', 'dinheiro', NULL, NULL, NULL, NULL, '2026-11-07 11:16:26', NULL, NULL, NULL, '2026-11-07 12:16:52', '2026-11-07 11:16:52'),
-(3, 3, NULL, 'Município do Cazenga', 'Grafanil Bar, Município do Cazenga, Luanda, Angola', -8.85383040, 13.30260650, 'Grafanil Bar, Município do Cazenga, Luanda, Angola', 'Grafanil Bar, Município do Cazenga, Luanda, Angola', -8.85986014, 13.31250373, 1.66, 4, NULL, 'imediata', 'moto', NULL, 1, 1000.00, NULL, 0.00, 'AOA', 'cancelada', 'Sem motivo informado.', 'passageiro', 'pendente', 'dinheiro', NULL, NULL, NULL, NULL, '2026-11-07 11:18:08', NULL, NULL, NULL, '2026-11-07 12:18:36', '2026-11-07 11:18:36');
+(3, 3, NULL, 'Município do Cazenga', 'Grafanil Bar, Município do Cazenga, Luanda, Angola', -8.85383040, 13.30260650, 'Grafanil Bar, Município do Cazenga, Luanda, Angola', 'Grafanil Bar, Município do Cazenga, Luanda, Angola', -8.85986014, 13.31250373, 1.66, 4, NULL, 'imediata', 'moto', NULL, 1, 1000.00, NULL, 0.00, 'AOA', 'cancelada', 'Sem motivo informado.', 'passageiro', 'pendente', 'dinheiro', NULL, NULL, NULL, NULL, '2026-11-07 11:18:08', NULL, NULL, NULL, '2026-11-07 12:18:36', '2026-11-07 11:18:36'),
+(4, 3, 2, 'Instituto Superior Politécnico Kalandula de Angola (ISPEKA), Luanda, Angola', 'Instituto Superior Politécnico Kalandula de Angola (ISPEKA), Luanda, Angola', -8.96782234, 13.25659633, 'Chimbicato, Luanda, Angola', 'Chimbicato, Luanda, Angola', -8.93402821, 13.26043988, 4.92, 12, 0, 'imediata', 'economico', NULL, 1, 2900.00, 2900.00, 0.00, 'AOA', 'concluida', NULL, NULL, 'pendente', 'carteira', 2.0, 'Bom motorista de aplicativo, condize muito bem!', NULL, NULL, '2026-12-08 13:05:23', '2026-12-08 14:47:03', '2026-12-08 15:16:15', '2026-12-08 15:16:20', NULL, '2026-12-08 14:17:41'),
+(5, 3, 2, 'Instituto Superior Politécnico Kalandula de Angola (ISPEKA), Luanda, Angola', 'Instituto Superior Politécnico Kalandula de Angola (ISPEKA), Luanda, Angola', -8.96782234, 13.25659633, 'Camama, Luanda, Angola', 'Camama, Luanda, Angola', -8.94386382, 13.26171330, 3.54, 9, NULL, 'imediata', 'conforto', NULL, 1, 3300.00, NULL, 0.00, 'AOA', 'aceite', NULL, NULL, 'pendente', 'carteira', NULL, NULL, NULL, NULL, '2026-12-08 15:00:58', '2026-12-08 16:07:15', NULL, NULL, NULL, '2026-12-08 15:07:15');
 
 --
 -- Restrições para tabelas despejadas
 --
+
+--
+-- Restrições para tabelas `auth_session_versions`
+--
+ALTER TABLE `auth_session_versions`
+  ADD CONSTRAINT `fk_auth_session_versions_user` FOREIGN KEY (`user_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
 -- Restrições para tabelas `avaliacoes`
@@ -1030,6 +1103,12 @@ ALTER TABLE `cupons_utilizados`
   ADD CONSTRAINT `fk_cupons_utilizados_pedido` FOREIGN KEY (`pedido_id`) REFERENCES `pedidos` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_cupons_utilizados_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_cupons_utilizados_viagem` FOREIGN KEY (`viagem_id`) REFERENCES `viagens` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+--
+-- Restrições para tabelas `delivery_solicitacoes`
+--
+ALTER TABLE `delivery_solicitacoes`
+  ADD CONSTRAINT `fk_delivery_solicitacoes_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
 --
 -- Restrições para tabelas `documentos_motoristas`

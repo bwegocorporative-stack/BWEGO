@@ -11,11 +11,14 @@ const adminOuGestorMiddleware = require('../middlewares/adminOuGestorMiddleware'
 const upload = require('../middlewares/upload');
 const gestoresController = require('../controllers/gestoresController');
 const adminPaymentsController = require('../controllers/adminPaymentsController');
+const deliveryRequestsController = require('../controllers/deliveryRequestsController');
 
 router.use(authMiddleware);
 
 router.get('/dashboard', adminOuGestorMiddleware, adminController.obterDashboard);
 router.get('/pedidos', adminMiddleware, adminPaymentsController.listarPedidos);
+router.get('/delivery-pedidos', adminMiddleware, deliveryRequestsController.listarSolicitacoesAdmin);
+router.patch('/delivery-pedidos/:id/proposta', adminMiddleware, deliveryRequestsController.enviarProposta);
 router.get('/pagamentos', adminMiddleware, adminPaymentsController.listarPagamentos);
 router.get('/transferencias', adminMiddleware, adminPaymentsController.listarTransferencias);
 router.patch(

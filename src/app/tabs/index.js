@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -17,6 +18,7 @@ import {
   carregarPerfilUsuario,
   obterUsuario,
 } from "../../services/authSession";
+import { obterEnderecoCoordenadas } from "../../services/viagens";
 
 const services = [
   {
@@ -127,28 +129,35 @@ export default function HomeScreen() {
       const { latitude, longitude } = posicao.coords;
 
       // Converter coordenadas em endereço
-      const enderecos = await Location.reverseGeocodeAsync({
-        latitude,
-        longitude,
-      });
+      const endereco =
+        Platform.OS === "web"
+          ? await obterEnderecoCoordenadas(latitude, longitude)
+          : (
+              await Location.reverseGeocodeAsync({
+                latitude,
+                longitude,
+              })
+            )[0];
 
-      if (!enderecos || enderecos.length === 0) {
+      if (!endereco) {
         throw new Error("Não foi possível identificar o endereço.");
       }
 
-      const endereco = enderecos[0];
-
       // Extrair os dados disponibilizados pelo serviço
       const provincia =
-        endereco.region || endereco.subregion || "Não identificada";
+        endereco.provincia ||
+        endereco.region ||
+        endereco.subregion ||
+        "Não identificada";
 
       const municipio =
+        endereco.municipio ||
         endereco.subregion ||
         endereco.city ||
         endereco.district ||
         "Não identificado";
 
-      const pais = endereco.country || "Não identificado";
+      const pais = endereco.pais || endereco.country || "Não identificado";
 
       setLocalizacao({
         provincia,

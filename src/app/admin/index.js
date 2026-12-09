@@ -53,6 +53,8 @@ import {
   criarCategoriaAdmin,
   atualizarCategoriaAdmin,
   listarPedidosAdmin,
+  listarSolicitacoesDeliveryAdmin,
+  enviarPropostaDeliveryAdmin,
   listarPagamentosAdmin,
   listarTransferenciasAdmin,
   autorizarPagamentoAdmin,
@@ -343,6 +345,8 @@ export default function AdminScreen() {
   const [categoriasDisponiveis, setCategoriasDisponiveis] = useState([]);
   const [aCarregarParceiros, setACarregarParceiros] = useState(false);
   const [aCriarRegisto, setACriarRegisto] = useState(false);
+  const [propostasDelivery, setPropostasDelivery] = useState({});
+  const [aEnviarPropostaDelivery, setAEnviarPropostaDelivery] = useState(null);
 
   const carregarDados = useCallback(async () => {
     setCarregando(true);
@@ -369,7 +373,14 @@ export default function AdminScreen() {
         return;
       }
       if (secao === "pedidos") {
-        setRegistos(await listarPedidosAdmin());
+        const [pedidos, delivery] = await Promise.all([
+          listarPedidosAdmin(),
+          listarSolicitacoesDeliveryAdmin(),
+        ]);
+        setRegistos([
+          ...delivery.map((pedido) => ({ ...pedido, delivery_solicitacao: true })),
+          ...pedidos,
+        ]);
         return;
       }
       if (secao === "pagamentos") {
@@ -833,6 +844,38 @@ export default function AdminScreen() {
     }
   };
 
+  const enviarPropostaDelivery = async (item) => {
+    const proposta = propostasDelivery[String(item.id)] || {};
+    const preco = String(proposta.preco || "").trim().replace(",", ".");
+    if (!/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(preco) || Number(preco) <= 0) {
+      Alert.alert("Preço inválido", "Indica um preço superior a zero, com até duas casas decimais.");
+      return;
+    }
+
+    setAEnviarPropostaDelivery(String(item.id));
+    setErro("");
+    try {
+      await enviarPropostaDeliveryAdmin(item.id, {
+        preco,
+        resposta: String(proposta.resposta || "").trim(),
+      });
+      setPropostasDelivery((atuais) => {
+        const proximas = { ...atuais };
+        delete proximas[String(item.id)];
+        return proximas;
+      });
+      Alert.alert("Proposta enviada", "O cliente já pode confirmar ou recusar o preço.");
+      await carregarDados();
+    } catch (error) {
+      Alert.alert(
+        "Não foi possível enviar a proposta",
+        error.message || "Tenta novamente."
+      );
+    } finally {
+      setAEnviarPropostaDelivery(null);
+    }
+  };
+
   const imprimirRelatorio = async (item, tipo) => {
     const campos =
       tipo === "transferência"
@@ -1264,6 +1307,90 @@ export default function AdminScreen() {
 
         {secao === "pedidos" && (
           <View style={styles.recordDetails}>
+            {item.delivery_solicitacao ? (
+              <>
+                <Text style={styles.recordDetail}>
+                  Produto: {item.nome_produto}
+                </Text>
+                <Text style={styles.recordDetail}>
+                  Descrição: {item.descricao}
+                </Text>
+                <Text style={styles.recordDetail}>
+                  Cliente: {item.cliente_nome || "Não identificado"}
+                  {item.cliente_telefone ? ` · ${item.cliente_telefone}` : ""}
+                </Text>
+                {item.foto_url ? (
+                  <Image
+                    source={{ uri: item.foto_url }}
+                    style={styles.deliveryRequestImage}
+                    resizeMode="cover"
+                  />
+                ) : null}
+                {!!item.preco && (
+                  <Text style={styles.recordDetail}>
+                    Preço proposto: {Number(item.preco).toLocaleString("pt-AO")} Kz
+                  </Text>
+                )}
+                {!!item.resposta_admin && (
+                  <Text style={styles.recordDetail}>
+                    Resposta enviada: {item.resposta_admin}
+                  </Text>
+                )}
+                {item.estado === "aguardando_aprovacao" && (
+                  <View style={styles.deliveryProposalForm}>
+                    <Text style={styles.editLabel}>Preço da proposta (Kz)</Text>
+                    <TextInput
+                      style={styles.editInput}
+                      value={propostasDelivery[String(item.id)]?.preco || ""}
+                      onChangeText={(preco) =>
+                        setPropostasDelivery((atuais) => ({
+                          ...atuais,
+                          [String(item.id)]: {
+                            ...atuais[String(item.id)],
+                            preco,
+                          },
+                        }))
+                      }
+                      keyboardType="decimal-pad"
+                      editable={aEnviarPropostaDelivery !== String(item.id)}
+                    />
+                    <Text style={styles.editLabel}>Mensagem ao cliente (opcional)</Text>
+                    <TextInput
+                      style={[styles.editInput, styles.deliveryReplyInput]}
+                      value={propostasDelivery[String(item.id)]?.resposta || ""}
+                      onChangeText={(resposta) =>
+                        setPropostasDelivery((atuais) => ({
+                          ...atuais,
+                          [String(item.id)]: {
+                            ...atuais[String(item.id)],
+                            resposta,
+                          },
+                        }))
+                      }
+                      multiline
+                      textAlignVertical="top"
+                      maxLength={1000}
+                      editable={aEnviarPropostaDelivery !== String(item.id)}
+                    />
+                    <TouchableOpacity
+                      style={styles.deliveryProposalButton}
+                      onPress={() => void enviarPropostaDelivery(item)}
+                      disabled={aEnviarPropostaDelivery === String(item.id)}
+                      accessibilityRole="button"
+                    >
+                      {aEnviarPropostaDelivery === String(item.id) ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.deliveryProposalButtonText}>
+                          Enviar proposta ao cliente
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </>
+            ) : (
+              <>
             <Text style={styles.recordDetail}>
               Cliente: {item.cliente_nome || "Não identificado"}
             </Text>
@@ -1276,6 +1403,8 @@ export default function AdminScreen() {
             <Text style={styles.recordDetail}>
               Pagamento: {formatarEstado(item.estado_pagamento)}
             </Text>
+              </>
+            )}
           </View>
         )}
 
@@ -1305,7 +1434,8 @@ export default function AdminScreen() {
             <View style={styles.financeActions}>
               {(item.estado === "pendente" &&
                 (item.provedor_pagamento === "bwego_wallet" ||
-                  (item.pedido_id && item.tipo_servico === "loja"))) && (
+                  (item.pedido_id &&
+                    ["loja", "farmacia", "supermercado"].includes(item.tipo_servico)))) && (
                 <TouchableOpacity
                   style={[styles.recordActionButton, styles.financeApproveButton]}
                   onPress={() => void autorizarPagamento(item)}
@@ -2654,6 +2784,38 @@ const styles = StyleSheet.create({
   statusTextPending: { color: "#A15C07" },
   recordDetails: { borderTopWidth: 1, borderTopColor: "#F0F2F5", marginTop: 12, paddingTop: 10 },
   recordDetail: { color: "#667085", fontSize: 12, marginTop: 4 },
+  deliveryRequestImage: {
+    width: "100%",
+    height: 190,
+    borderRadius: 12,
+    marginTop: 10,
+    backgroundColor: "#F0F2F5",
+  },
+  deliveryProposalForm: {
+    gap: 8,
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 13,
+    backgroundColor: "#F7F9FC",
+  },
+  deliveryReplyInput: {
+    minHeight: 82,
+    paddingTop: 10,
+    textAlignVertical: "top",
+  },
+  deliveryProposalButton: {
+    minHeight: 43,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 11,
+    backgroundColor: "#16804A",
+    marginTop: 4,
+  },
+  deliveryProposalButtonText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "900",
+  },
   actionRow: { flexDirection: "row", gap: 10, marginTop: 13 },
   actionButton: { flex: 1, alignItems: "center", paddingVertical: 11, borderRadius: 11 },
   approveButton: { backgroundColor: "#E8F5EE" },

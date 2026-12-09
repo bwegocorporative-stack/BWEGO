@@ -1,37 +1,32 @@
 import { Ionicons } from "@expo/vector-icons";
-import {
-  Camera,
-  Map as MapLibreMap,
-  UserLocation,
-  type CameraRef,
-} from "@maplibre/maplibre-react-native";
 import * as Location from "expo-location";
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Keyboard,
   StyleSheet,
-  Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import MapasMap from "../../components/MapasMap";
 
 const LUANDA_CENTER: [number, number] = [13.2344, -8.8383];
-const OPEN_FREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 
 export default function MapasScreen() {
-  const cameraRef = useRef<CameraRef>(null);
+  const [focus, setFocus] = useState({
+    center: LUANDA_CENTER,
+    zoom: 12,
+  });
   const [textoPesquisa, setTextoPesquisa] = useState("");
   const [pesquisando, setPesquisando] = useState(false);
   const [localizando, setLocalizando] = useState(false);
 
   const moverCamera = (longitude: number, latitude: number, zoom = 14) => {
-    cameraRef.current?.flyTo({
+    setFocus({
       center: [longitude, latitude],
       zoom,
-      duration: 900,
     });
   };
 
@@ -128,22 +123,10 @@ export default function MapasScreen() {
 
   return (
     <View style={styles.container}>
-      <MapLibreMap
+      <MapasMap
         style={styles.map}
-        mapStyle={OPEN_FREEMAP_STYLE}
-        attribution
-        attributionPosition={{ bottom: 8, right: 8 }}
-        logo
-      >
-        <Camera
-          ref={cameraRef}
-          initialViewState={{
-            center: LUANDA_CENTER,
-            zoom: 12,
-          }}
-        />
-        <UserLocation animated accuracy />
-      </MapLibreMap>
+        focus={focus}
+      />
 
       <View style={styles.searchContainer}>
         <TextInput
@@ -183,10 +166,6 @@ export default function MapasScreen() {
           <Ionicons name="locate" size={24} color="#16A34A" />
         )}
       </TouchableOpacity>
-
-      <View style={styles.attribution}>
-        <Text style={styles.attributionText}>© OpenStreetMap</Text>
-      </View>
     </View>
   );
 }
@@ -246,18 +225,5 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
-  },
-  attribution: {
-    position: "absolute",
-    right: 8,
-    bottom: 8,
-    borderRadius: 4,
-    backgroundColor: "rgba(255,255,255,0.85)",
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-  },
-  attributionText: {
-    color: "#475569",
-    fontSize: 9,
   },
 });

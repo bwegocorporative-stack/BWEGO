@@ -1,67 +1,215 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  Modal,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+import { router, useFocusEffect } from "expo-router";
+import {
+  criarSolicitacaoDelivery,
+  listarSolicitacoesDelivery,
+  responderPropostaDelivery,
+} from "../../services/delivery";
+import { listarComprasMarket } from "../../services/market";
 
-const pedidos = [
-  {
-    id: "BG-00125",
-    servico: "Bwé Market",
-    descricao: "Compras de supermercado",
-    data: "02 Nov 2026 · 10:30",
-    preco: "12.500 Kz",
-    estado: "Em preparação",
-    icon: "cart-outline",
-    cor: "#E89B35",
-  },
-  {
-    id: "BG-00124",
-    servico: "Bwé Delivery",
-    descricao: "Entrega de encomenda",
-    data: "01 Nov 2026 · 15:20",
-    preco: "3.000 Kz",
-    estado: "Entregue",
-    icon: "bicycle-outline",
-    cor: "#16A36A",
-  },
-  {
-    id: "BG-00123",
-    servico: "Bwé Farma",
-    descricao: "Produtos de farmácia",
-    data: "30 Out 2026 · 12:15",
-    preco: "8.500 Kz",
-    estado: "Cancelado",
-    icon: "medkit-outline",
-    cor: "#E65B5B",
-  },
-  {
-    id: "BG-00122",
-    servico: "Bwé Market",
-    descricao: "Produtos alimentares",
-    data: "28 Out 2026 · 09:40",
-    preco: "6.200 Kz",
-    estado: "Entregue",
-    icon: "cart-outline",
-    cor: "#16A36A",
-  },
+const FILTROS = [
+  "Todos",
+  "A aguardar aprovação",
+  "A aguardar confirmação",
+  "Em preparação",
+  "A aguardar pagamento",
+  "Entregue",
+  "Cancelado",
 ];
 
-export default function PedidosScreen() {
-  const [filtro, setFiltro] = useState("Todos");
+function estadoPedido(estado) {
+  const estados = {
+    aguardando_aprovacao: ["A aguardar aprovação", "#E89B35"],
+    aguardando_confirmacao: ["A aguardar confirmação", "#5475CF"],
+    em_preparacao: ["Em preparação", "#E89B35"],
+    preparando: ["Em preparação", "#E89B35"],
+    pendente: ["A aguardar pagamento", "#E89B35"],
+    confirmado: ["Confirmado", "#16A36A"],
+    entregue: ["Entregue", "#16A36A"],
+    cancelado: ["Cancelado", "#E65B5B"],
+    reembolsado: ["Reembolsado", "#777777"],
+  };
+  return estados[estado] || ["Em processamento", "#777777"];
+}
 
-  const filtros = ["Todos", "Em preparação", "Entregue", "Cancelado"];
+function formatarKz(valor) {
+  if (valor === null || valor === undefined || valor === "") return "A cotar";
+  return `${Number(valor).toLocaleString("pt-AO")} Kz`;
+}
+
+function formatarData(valor) {
+  const data = new Date(valor);
+  return Number.isNaN(data.getTime())
+    ? "Data não disponível"
+    : data.toLocaleString("pt-AO", { dateStyle: "medium", timeStyle: "short" });
+}
+
+export default function PedidosScreen() {
+  const [pedidos, setPedidos] = useState([]);
+  const [filtro, setFiltro] = useState("Todos");
+  const [modalDelivery, setModalDelivery] = useState(false);
+  const [nomeProduto, setNomeProduto] = useState("");
+  const [descricaoProduto, setDescricaoProduto] = useState("");
+  const [fotoProduto, setFotoProduto] = useState(null);
+  const [carregando, setCarregando] = useState(true);
+  const [aEnviar, setAEnviar] = useState(false);
+  const [aResponderId, setAResponderId] = useState(null);
+  const [erro, setErro] = useState("");
+
+  const carregarPedidos = useCallback(async () => {
+    setCarregando(true);
+    setErro("");
+    try {
+      const [solicitacoes, compras] = await Promise.all([
+        listarSolicitacoesDelivery(),
+        listarComprasMarket(),
+      ]);
+      const pedidosDelivery = solicitacoes.map((pedido) => ({
+        ...pedido,
+        servico: "Bwé Delivery",
+        descricao: pedido.nome_produto,
+        preco: pedido.preco,
+        data: pedido.created_at,
+        icon: "bicycle-outline",
+        cor: "#16A36A",
+        estadoLabel: estadoPedido(pedido.estado)[0],
+        estadoCor: estadoPedido(pedido.estado)[1],
+        tipo: "delivery",
+      }));
+      const pedidosMarket = compras.map((pedido) => {
+        const [estadoLabel, estadoCor] = estadoPedido(pedido.estado);
+        const farmacia = pedido.tipo === "farmacia";
+        const descricao = (pedido.itens || [])
+          .map((item) => `${item.quantidade} × ${item.nome}`)
+          .join(", ");
+        return {
+          ...pedido,
+          servico: farmacia ? "Bwé Farma" : "Bwé Market",
+          descricao: descricao || pedido.parceiro_nome || "Compra de produtos",
+          preco: pedido.valor_total,
+          data: pedido.created_at,
+          icon: farmacia ? "medkit-outline" : "cart-outline",
+          cor: farmacia ? "#E89B35" : "#5475CF",
+          estadoLabel:
+            pedido.estado_pagamento === "pendente"
+              ? "A aguardar pagamento"
+              : estadoLabel,
+          estadoCor:
+            pedido.estado_pagamento === "pendente" ? "#E89B35" : estadoCor,
+          tipo: "compra",
+        };
+      });
+      setPedidos([...pedidosDelivery, ...pedidosMarket]);
+    } catch (error) {
+      setErro(error.message || "Não foi possível carregar os pedidos.");
+    } finally {
+      setCarregando(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void carregarPedidos();
+    }, [carregarPedidos]),
+  );
 
   const pedidosFiltrados = pedidos.filter((pedido) => {
     if (filtro === "Todos") return true;
-    return pedido.estado === filtro;
+    return pedido.estadoLabel === filtro;
   });
+
+  const abrirServico = (servico) => {
+    if (servico === "Delivery") {
+      setErro("");
+      setModalDelivery(true);
+      return;
+    }
+    router.push({
+      pathname: "/market",
+      params: { tipo: servico === "Farmácia" ? "farmacia" : "mercado" },
+    });
+  };
+
+  const escolherFotoProduto = async () => {
+    try {
+      const resultado = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        quality: 0.8,
+      });
+      if (!resultado.canceled && resultado.assets?.[0]) {
+        setFotoProduto(resultado.assets[0]);
+      }
+    } catch (error) {
+      setErro(error.message || "Não foi possível abrir as fotografias.");
+    }
+  };
+
+  const enviarSolicitacao = async () => {
+    if (!nomeProduto.trim() || !descricaoProduto.trim() || !fotoProduto) {
+      setErro("Indica o nome, a descrição e uma fotografia do produto.");
+      return;
+    }
+    setAEnviar(true);
+    setErro("");
+    try {
+      await criarSolicitacaoDelivery(
+        {
+          nome_produto: nomeProduto.trim(),
+          descricao: descricaoProduto.trim(),
+        },
+        fotoProduto,
+      );
+      setNomeProduto("");
+      setDescricaoProduto("");
+      setFotoProduto(null);
+      setModalDelivery(false);
+      await carregarPedidos();
+      Alert.alert(
+        "Solicitação enviada",
+        "O administrador irá analisar o pedido e enviar uma proposta de preço.",
+      );
+    } catch (error) {
+      setErro(error.message || "Não foi possível enviar a solicitação.");
+    } finally {
+      setAEnviar(false);
+    }
+  };
+
+  const responderProposta = async (pedido, aceitar) => {
+    setAResponderId(String(pedido.id));
+    setErro("");
+    try {
+      await responderPropostaDelivery(pedido.id, aceitar);
+      await carregarPedidos();
+      if (aceitar) {
+        Alert.alert(
+          "Pedido confirmado",
+          "O pedido de Delivery entrou em preparação.",
+        );
+      }
+    } catch (error) {
+      setErro(error.message || "Não foi possível responder à proposta.");
+    } finally {
+      setAResponderId(null);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -84,21 +232,38 @@ export default function PedidosScreen() {
         {/* RESUMO */}
         <View style={styles.summary}>
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryNumber}>04</Text>
+            <Text style={styles.summaryNumber}>
+              {String(pedidos.length).padStart(1, "0")}
+            </Text>
             <Text style={styles.summaryLabel}>Total</Text>
           </View>
 
           <View style={styles.separator} />
 
           <View style={styles.summaryItem}>
-            <Text style={[styles.summaryNumber, { color: "#E89B35" }]}>01</Text>
+            <Text style={[styles.summaryNumber, { color: "#E89B35" }]}>
+              {String(
+                pedidos.filter((pedido) =>
+                  [
+                    "A aguardar aprovação",
+                    "A aguardar confirmação",
+                    "Em preparação",
+                  ].includes(pedido.estadoLabel),
+                ).length,
+              ).padStart(1, "0")}
+            </Text>
             <Text style={styles.summaryLabel}>Em curso</Text>
           </View>
 
           <View style={styles.separator} />
 
           <View style={styles.summaryItem}>
-            <Text style={[styles.summaryNumber, { color: "#16A36A" }]}>02</Text>
+            <Text style={[styles.summaryNumber, { color: "#16A36A" }]}>
+              {String(
+                pedidos.filter((pedido) => pedido.estadoLabel === "Entregue")
+                  .length,
+              ).padStart(1, "0")}
+            </Text>
             <Text style={styles.summaryLabel}>Entregues</Text>
           </View>
         </View>
@@ -107,21 +272,30 @@ export default function PedidosScreen() {
         <Text style={styles.sectionTitle}>Os nossos serviços</Text>
 
         <View style={styles.services}>
-          <TouchableOpacity style={styles.serviceCard}>
+          <TouchableOpacity
+            style={styles.serviceCard}
+            onPress={() => abrirServico("Delivery")}
+          >
             <View style={[styles.serviceIcon, { backgroundColor: "#E5F5ED" }]}>
               <Ionicons name="bicycle-outline" size={25} color="#16A36A" />
             </View>
             <Text style={styles.serviceTitle}>Delivery</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.serviceCard}>
+          <TouchableOpacity
+            style={styles.serviceCard}
+            onPress={() => abrirServico("Farmácia")}
+          >
             <View style={[styles.serviceIcon, { backgroundColor: "#FCEFE2" }]}>
               <Ionicons name="medkit-outline" size={25} color="#E89B35" />
             </View>
             <Text style={styles.serviceTitle}>Farmácia</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.serviceCard}>
+          <TouchableOpacity
+            style={styles.serviceCard}
+            onPress={() => abrirServico("Mercado")}
+          >
             <View style={[styles.serviceIcon, { backgroundColor: "#E8EEFF" }]}>
               <Ionicons name="cart-outline" size={25} color="#5475CF" />
             </View>
@@ -138,7 +312,7 @@ export default function PedidosScreen() {
           style={styles.filterScroll}
         >
           <View style={styles.filters}>
-            {filtros.map((item) => (
+            {FILTROS.map((item) => (
               <TouchableOpacity
                 key={item}
                 onPress={() => setFiltro(item)}
@@ -161,13 +335,22 @@ export default function PedidosScreen() {
         </ScrollView>
 
         {/* LISTA DE PEDIDOS */}
-        {pedidosFiltrados.length > 0 ? (
+        {erro ? (
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>{erro}</Text>
+            <TouchableOpacity onPress={() => void carregarPedidos()}>
+              <Text style={styles.retryText}>Tentar novamente</Text>
+            </TouchableOpacity>
+          </View>
+        ) : carregando ? (
+          <ActivityIndicator
+            style={styles.loading}
+            size="large"
+            color="#16A36A"
+          />
+        ) : pedidosFiltrados.length > 0 ? (
           pedidosFiltrados.map((pedido) => (
-            <TouchableOpacity
-              key={pedido.id}
-              style={styles.orderCard}
-              activeOpacity={0.8}
-            >
+            <View key={`${pedido.tipo}-${pedido.id}`} style={styles.orderCard}>
               <View style={styles.orderHeader}>
                 <View
                   style={[
@@ -188,19 +371,34 @@ export default function PedidosScreen() {
                   <Text style={styles.orderId}>Pedido #{pedido.id}</Text>
                 </View>
 
-                <Text style={styles.orderPrice}>{pedido.preco}</Text>
+                <Text style={styles.orderPrice}>
+                  {formatarKz(pedido.preco)}
+                </Text>
               </View>
+
+              {pedido.tipo === "delivery" && pedido.foto_url ? (
+                <Image
+                  source={{ uri: pedido.foto_url }}
+                  style={styles.historyProductImage}
+                  resizeMode="cover"
+                />
+              ) : null}
 
               <View style={styles.divider} />
 
               <View style={styles.orderFooter}>
                 <View style={styles.orderStatus}>
                   <View
-                    style={[styles.statusDot, { backgroundColor: pedido.cor }]}
+                    style={[
+                      styles.statusDot,
+                      { backgroundColor: pedido.estadoCor },
+                    ]}
                   />
 
-                  <Text style={[styles.statusText, { color: pedido.cor }]}>
-                    {pedido.estado}
+                  <Text
+                    style={[styles.statusText, { color: pedido.estadoCor }]}
+                  >
+                    {pedido.estadoLabel}
                   </Text>
                 </View>
 
@@ -213,9 +411,43 @@ export default function PedidosScreen() {
 
               <Text style={styles.orderDate}>
                 <Ionicons name="calendar-outline" size={12} color="#999" />{" "}
-                {pedido.data}
+                {formatarData(pedido.data)}
               </Text>
-            </TouchableOpacity>
+              {pedido.tipo === "delivery" &&
+              pedido.estado === "aguardando_confirmacao" ? (
+                <View style={styles.proposalBox}>
+                  <Text style={styles.proposalTitle}>
+                    Proposta do Bwé Delivery
+                  </Text>
+                  {!!pedido.resposta_admin && (
+                    <Text style={styles.proposalText}>
+                      {pedido.resposta_admin}
+                    </Text>
+                  )}
+                  <Text style={styles.proposalPrice}>
+                    Preço: {formatarKz(pedido.preco)}
+                  </Text>
+                  <View style={styles.proposalActions}>
+                    <TouchableOpacity
+                      style={styles.acceptButton}
+                      disabled={aResponderId === String(pedido.id)}
+                      onPress={() => void responderProposta(pedido, true)}
+                    >
+                      <Text style={styles.acceptButtonText}>
+                        Confirmar pedido
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.declineButton}
+                      disabled={aResponderId === String(pedido.id)}
+                      onPress={() => void responderProposta(pedido, false)}
+                    >
+                      <Text style={styles.declineButtonText}>Recusar</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : null}
+            </View>
           ))
         ) : (
           <View style={styles.empty}>
@@ -229,6 +461,93 @@ export default function PedidosScreen() {
           </View>
         )}
       </ScrollView>
+
+      <Modal
+        visible={modalDelivery}
+        transparent
+        animationType="slide"
+        onRequestClose={() => !aEnviar && setModalDelivery(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <ScrollView
+            style={styles.deliverySheet}
+            contentContainerStyle={styles.deliveryContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>Pedir por Delivery</Text>
+                <Text style={styles.modalSubtitle}>
+                  Envia os detalhes para receber uma proposta de preço.
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setModalDelivery(false)}
+                disabled={aEnviar}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar pedido Delivery"
+              >
+                <Ionicons
+                  name="close-circle-outline"
+                  size={27}
+                  color="#667085"
+                />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.fieldLabel}>Nome do produto</Text>
+            <TextInput
+              style={styles.formInput}
+              value={nomeProduto}
+              onChangeText={setNomeProduto}
+              placeholder="Ex.: encomenda ou produto"
+              placeholderTextColor="#98A2B3"
+              maxLength={200}
+            />
+            <Text style={styles.fieldLabel}>Descrição</Text>
+            <TextInput
+              style={[styles.formInput, styles.descriptionInput]}
+              value={descricaoProduto}
+              onChangeText={setDescricaoProduto}
+              placeholder="Descreve o produto e as informações importantes"
+              placeholderTextColor="#98A2B3"
+              multiline
+              textAlignVertical="top"
+              maxLength={3000}
+            />
+            <Text style={styles.fieldLabel}>Fotografia do produto</Text>
+            <TouchableOpacity
+              style={styles.photoButton}
+              onPress={() => void escolherFotoProduto()}
+              accessibilityRole="button"
+            >
+              <Ionicons name="camera-outline" size={21} color="#16A36A" />
+              <Text style={styles.photoButtonText}>
+                {fotoProduto ? "Alterar fotografia" : "Escolher fotografia"}
+              </Text>
+            </TouchableOpacity>
+            {fotoProduto?.uri ? (
+              <Image
+                source={{ uri: fotoProduto.uri }}
+                style={styles.productPreview}
+                resizeMode="cover"
+              />
+            ) : null}
+            {erro ? <Text style={styles.errorText}>{erro}</Text> : null}
+            <TouchableOpacity
+              style={[styles.submitButton, aEnviar && styles.disabledButton]}
+              onPress={() => void enviarSolicitacao()}
+              disabled={aEnviar}
+              accessibilityRole="button"
+            >
+              {aEnviar ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.submitButtonText}>Enviar solicitação</Text>
+              )}
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -427,6 +746,13 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: "#101820",
   },
+  historyProductImage: {
+    width: "100%",
+    height: 170,
+    borderRadius: 13,
+    marginTop: 12,
+    backgroundColor: "#F4F6F5",
+  },
 
   divider: {
     height: 1,
@@ -491,5 +817,172 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#888",
     marginTop: 7,
+  },
+  loading: {
+    marginVertical: 36,
+  },
+  errorBox: {
+    padding: 14,
+    marginBottom: 14,
+    borderRadius: 12,
+    backgroundColor: "#FEF3F2",
+  },
+  errorText: {
+    color: "#B42318",
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  retryText: {
+    color: "#16A36A",
+    fontSize: 12,
+    fontWeight: "800",
+    marginTop: 8,
+  },
+  proposalBox: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 13,
+    backgroundColor: "#F4F8F5",
+  },
+  proposalTitle: {
+    color: "#101820",
+    fontSize: 13,
+    fontWeight: "900",
+  },
+  proposalText: {
+    color: "#667085",
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 6,
+  },
+  proposalPrice: {
+    color: "#16A36A",
+    fontSize: 14,
+    fontWeight: "900",
+    marginTop: 8,
+  },
+  proposalActions: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 12,
+  },
+  acceptButton: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: 11,
+    backgroundColor: "#16A36A",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 10,
+  },
+  acceptButtonText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  declineButton: {
+    minHeight: 42,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: "#E65B5B",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 13,
+  },
+  declineButtonText: {
+    color: "#C03939",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(16, 24, 32, 0.45)",
+  },
+  deliverySheet: {
+    maxHeight: "92%",
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+  },
+  deliveryContent: {
+    padding: 20,
+    paddingBottom: 34,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 12,
+    marginBottom: 18,
+  },
+  modalTitle: {
+    color: "#101820",
+    fontSize: 20,
+    fontWeight: "900",
+  },
+  modalSubtitle: {
+    color: "#777",
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 5,
+  },
+  fieldLabel: {
+    color: "#344054",
+    fontSize: 12,
+    fontWeight: "800",
+    marginBottom: 7,
+    marginTop: 12,
+  },
+  formInput: {
+    minHeight: 46,
+    borderWidth: 1,
+    borderColor: "#E4E7EC",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    color: "#101820",
+    backgroundColor: "#FFFFFF",
+  },
+  descriptionInput: {
+    minHeight: 105,
+    paddingTop: 12,
+  },
+  photoButton: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderColor: "#D0E8D9",
+    borderRadius: 12,
+    backgroundColor: "#F4FAF6",
+  },
+  photoButtonText: {
+    color: "#16804A",
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  productPreview: {
+    width: "100%",
+    height: 190,
+    borderRadius: 13,
+    marginTop: 12,
+  },
+  submitButton: {
+    minHeight: 49,
+    borderRadius: 13,
+    backgroundColor: "#16A36A",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 20,
+  },
+  submitButtonText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "900",
+  },
+  disabledButton: {
+    opacity: 0.65,
   },
 });

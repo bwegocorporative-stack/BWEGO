@@ -13,6 +13,7 @@ import {
   View,
   Image,
   Linking,
+  Platform,
 } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
@@ -26,6 +27,7 @@ import {
   listarViagens,
   obterViagem,
   obterEnderecoCoordenadas,
+  geocodificarEndereco,
 } from "../../services/viagens";
 import { listarMotoristasPerto } from "../../services/motoristas";
 
@@ -348,15 +350,18 @@ export default function ViagensScreen() {
   const [enviandoAvaliacao, setEnviandoAvaliacao] = useState(false);
 
   const resolverEndereco = React.useCallback(async (coordenadas) => {
-    const [resultadoNativo, resultadoGeografico] = await Promise.allSettled([
-      Location.reverseGeocodeAsync(coordenadas),
-      obterEnderecoCoordenadas(
-        coordenadas.latitude,
-        coordenadas.longitude
-      ),
-    ]);
+    const consultas = [obterEnderecoCoordenadas(
+      coordenadas.latitude,
+      coordenadas.longitude
+    )];
+    if (Platform.OS !== "web") {
+      consultas.push(Location.reverseGeocodeAsync(coordenadas));
+    }
+    const resultados = await Promise.allSettled(consultas);
+    const resultadoGeografico = resultados[0];
+    const resultadoNativo = Platform.OS === "web" ? null : resultados[1];
     const enderecoNativo =
-      resultadoNativo.status === "fulfilled"
+      resultadoNativo?.status === "fulfilled"
         ? resultadoNativo.value?.[0]
         : null;
     const enderecoGeografico =
@@ -559,7 +564,10 @@ export default function ViagensScreen() {
 
     try {
       setBuscandoOrigem(true);
-      const resultados = await Location.geocodeAsync(consulta);
+      const resultados =
+        Platform.OS === "web"
+          ? [await geocodificarEndereco(consulta)]
+          : await Location.geocodeAsync(consulta);
 
       if (!resultados.length) {
         Alert.alert(
@@ -667,7 +675,10 @@ export default function ViagensScreen() {
 
     try {
       setBuscandoEndereco(true);
-      const resultados = await Location.geocodeAsync(consulta);
+      const resultados =
+        Platform.OS === "web"
+          ? [await geocodificarEndereco(consulta)]
+          : await Location.geocodeAsync(consulta);
 
       if (!resultados.length) {
         Alert.alert(

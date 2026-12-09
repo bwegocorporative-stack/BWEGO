@@ -76,6 +76,14 @@ export async function obterEnderecoCoordenadas(latitude, longitude) {
   return resultado.localizacao;
 }
 
+export async function geocodificarEndereco(endereco) {
+  const parametros = new URLSearchParams({ q: endereco.trim() });
+  const resultado = await requisitarViagens(
+    `/localizacao/pesquisa?${parametros.toString()}`
+  );
+  return resultado.localizacao;
+}
+
 export async function criarViagem(dados) {
   return requisitarViagens('/', {
     method: 'POST',

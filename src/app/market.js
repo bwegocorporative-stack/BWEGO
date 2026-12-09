@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   finalizarCompraMarket,
   listarComprasMarket,
@@ -28,6 +28,16 @@ function formatarKz(valor) {
 }
 
 export default function MarketScreen() {
+  const { tipo } = useLocalSearchParams();
+  const tiposEmpresa = useMemo(
+    () =>
+      tipo === "farmacia"
+        ? ["farmacia"]
+        : tipo === "mercado"
+          ? ["supermercado", "mercearia", "loja"]
+          : [],
+    [tipo]
+  );
   const [empresas, setEmpresas] = useState([]);
   const [empresa, setEmpresa] = useState(null);
   const [produtos, setProdutos] = useState([]);
@@ -49,13 +59,13 @@ export default function MarketScreen() {
     setCarregando(true);
     setErro("");
     try {
-      setEmpresas(await listarEmpresasMarket());
+      setEmpresas(await listarEmpresasMarket("", tiposEmpresa));
     } catch (error) {
       setErro(error.message || "Não foi possível carregar as empresas.");
     } finally {
       setCarregando(false);
     }
-  }, []);
+  }, [tiposEmpresa]);
 
   const carregarCompras = useCallback(async () => {
     setCarregando(true);
@@ -216,11 +226,18 @@ export default function MarketScreen() {
           <Ionicons name="arrow-back" size={21} color="#173B70" />
         </TouchableOpacity>
         <View style={styles.headerText}>
-          <Text style={styles.brand}>BWÉ MARKET</Text>
+          <Text style={styles.brand}>
+            {tipo === "farmacia" ? "BWÉ FARMA" : "BWÉ MARKET"}
+          </Text>
           <Text style={styles.title}>
             {modo === "historico"
               ? "As minhas compras"
-              : empresa?.nome_comercial || "Escolhe uma empresa"}
+              : empresa?.nome_comercial ||
+                (tipo === "farmacia"
+                  ? "Escolhe uma farmácia"
+                  : tipo === "mercado"
+                    ? "Escolhe um mercado ou loja"
+                    : "Escolhe uma empresa")}
           </Text>
         </View>
         <TouchableOpacity
@@ -517,8 +534,8 @@ export default function MarketScreen() {
             />
             <Text style={styles.fieldLabel}>Método de pagamento</Text>
             {[
-              { value: "carteira", label: "Bwé Go Wallet", icon: "wallet-outline" },
-              { value: "transferencia", label: "Pagamento por referência", icon: "receipt-outline" },
+              { value: "carteira", label: "Bwé Wallet", icon: "wallet-outline" },
+              { value: "multicaixa_express", label: "Multicaixa Express", icon: "phone-portrait-outline" },
             ].map((opcao) => (
               <TouchableOpacity
                 key={opcao.value}
@@ -567,19 +584,19 @@ export default function MarketScreen() {
             <View style={styles.referenceIcon}>
               <Ionicons name="receipt-outline" size={28} color="#173B70" />
             </View>
-            <Text style={styles.checkoutTitle}>Pagamento por referência</Text>
+            <Text style={styles.checkoutTitle}>Pagamento Multicaixa Express</Text>
             <Text style={styles.muted}>
               Compra #{referenciaPendente?.codigo}
             </Text>
             <Text style={styles.referenceAmount}>
               {formatarKz(referenciaPendente?.total)}
             </Text>
-            <Text style={styles.referenceLabel}>Referência Bwé Go</Text>
-            <Text selectable style={styles.referenceCode}>
-              {referenciaPendente?.referencia}
+            <Text style={styles.referenceLabel}>Estado do pagamento</Text>
+            <Text style={styles.referenceCode}>
+              {referenciaPendente?.referencia || "A aguardar confirmação"}
             </Text>
             <Text style={styles.referenceNote}>
-              Guarda esta referência. O pedido ficará pendente até à confirmação do pagamento.
+              O pedido ficará pendente até à confirmação do pagamento Multicaixa Express.
             </Text>
             <TouchableOpacity
               style={styles.checkoutButton}

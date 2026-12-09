@@ -32,11 +32,19 @@ async function requisitar(caminho, opcoes = {}) {
   return resultado;
 }
 
-export async function listarEmpresasMarket(pesquisa = "") {
-  const parametros = new URLSearchParams({ ativo: "1" });
-  if (pesquisa.trim()) parametros.set("pesquisa", pesquisa.trim());
-  const resultado = await requisitar(`/parceiros?${parametros.toString()}`);
-  return resultado.parceiros || [];
+export async function listarEmpresasMarket(pesquisa = "", tiposEmpresa = []) {
+  const tipos = [...new Set(tiposEmpresa)];
+  const tiposParaConsultar = tipos.length ? tipos : [null];
+  const resultados = await Promise.all(
+    tiposParaConsultar.map(async (tipoEmpresa) => {
+      const parametros = new URLSearchParams({ ativo: "1" });
+      if (tipoEmpresa) parametros.set("tipo_empresa", tipoEmpresa);
+      if (pesquisa.trim()) parametros.set("pesquisa", pesquisa.trim());
+      const resultado = await requisitar(`/parceiros?${parametros.toString()}`);
+      return resultado.parceiros || [];
+    })
+  );
+  return [...new Map(resultados.flat().map((parceiro) => [String(parceiro.id), parceiro])).values()];
 }
 
 export async function listarProdutosMarket(parceiroId, pesquisa = "") {

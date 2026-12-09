@@ -184,6 +184,80 @@ async function consultarGeocodificacao(latitude, longitude) {
     }
 }
 
+async function pesquisarGeocodificacao(consulta) {
+    const chave = `pesquisa:${consulta.trim().toLocaleLowerCase('pt')}`;
+    const emCache = cacheGeocodificacao.get(chave);
+    if (emCache && Date.now() - emCache.criadoEm < CACHE_GEOCODIFICACAO_TTL) {
+        return emCache.valor;
+    }
+    if (pedidosGeocodificacao.has(chave)) {
+        return pedidosGeocodificacao.get(chave);
+    }
+
+    const pedido = filaGeocodificacao.then(async () => {
+        const intervalo = 1100 - (Date.now() - ultimaConsultaGeocodificacao);
+        if (intervalo > 0) {
+            await new Promise((resolver) => setTimeout(resolver, intervalo));
+        }
+        ultimaConsultaGeocodificacao = Date.now();
+
+        const parametros = new URLSearchParams({
+            format: 'jsonv2',
+            q: consulta.trim(),
+            addressdetails: '1',
+            limit: '1',
+            countrycodes: 'ao',
+            'accept-language': 'pt'
+        });
+        if (process.env.NOMINATIM_EMAIL) {
+            parametros.set('email', process.env.NOMINATIM_EMAIL);
+        }
+
+        const resposta = await fetch(
+            `https://nominatim.openstreetmap.org/search?${parametros}`,
+            {
+                headers: {
+                    Accept: 'application/json',
+                    'User-Agent': 'BweGo/1.0 (location address lookup)'
+                },
+                signal: AbortSignal.timeout(10000)
+            }
+        );
+        if (!resposta.ok) {
+            throw new Error(`Geocodificação respondeu com HTTP ${resposta.status}.`);
+        }
+
+        const resultados = await resposta.json();
+        const resultado = Array.isArray(resultados) ? resultados[0] : null;
+        if (!resultado) return null;
+
+        const latitude = Number(resultado.lat);
+        const longitude = Number(resultado.lon);
+        if (!validarCoordenadas(latitude, longitude)) {
+            throw new Error('O serviço de geocodificação devolveu coordenadas inválidas.');
+        }
+
+        const valor = {
+            ...normalizarEnderecoGeografico(resultado),
+            latitude,
+            longitude
+        };
+        if (cacheGeocodificacao.size >= CACHE_GEOCODIFICACAO_MAX) {
+            cacheGeocodificacao.delete(cacheGeocodificacao.keys().next().value);
+        }
+        cacheGeocodificacao.set(chave, { criadoEm: Date.now(), valor });
+        return valor;
+    });
+
+    pedidosGeocodificacao.set(chave, pedido);
+    filaGeocodificacao = pedido.catch(() => {});
+    try {
+        return await pedido;
+    } finally {
+        pedidosGeocodificacao.delete(chave);
+    }
+}
+
 async function obterMotorista(connection, usuarioId) {
     const [motoristas] = await connection.execute(
         `SELECT id, estado_aprovacao, disponibilidade
@@ -237,6 +311,33 @@ exports.geocodificarLocalizacao = async (req, res) => {
         return res.status(502).json({
             sucesso: false,
             mensagem: 'Não foi possível identificar o endereço neste momento.'
+        });
+    }
+};
+
+exports.geocodificarEndereco = async (req, res) => {
+    const consulta = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if (consulta.length < 2 || consulta.length > 200) {
+        return res.status(400).json({
+            sucesso: false,
+            mensagem: 'Indica um endereço com 2 a 200 caracteres.'
+        });
+    }
+
+    try {
+        const localizacao = await pesquisarGeocodificacao(consulta);
+        if (!localizacao) {
+            return res.status(404).json({
+                sucesso: false,
+                mensagem: 'Não foi encontrado um local correspondente à pesquisa.'
+            });
+        }
+        return res.status(200).json({ sucesso: true, localizacao });
+    } catch (erro) {
+        console.error('Erro ao pesquisar endereço:', erro);
+        return res.status(502).json({
+            sucesso: false,
+            mensagem: 'Não foi possível pesquisar o endereço neste momento.'
         });
     }
 };
@@ -1191,7 +1292,8 @@ exports.atualizarLocalizacao = async (req, res) => {
         await mysql.execute(
             `UPDATE motoristas
              SET latitude = ?,
-                 longitude = ?
+                 longitude = ?,
+                 localizacao_atualizada_em = CURRENT_TIMESTAMP
              WHERE usuario_id = ?`,
             [latitude, longitude, usuarioId]
         );

@@ -101,6 +101,18 @@ export async function listarPedidosAdmin() {
   return resultado.pedidos || [];
 }
 
+export async function listarSolicitacoesDeliveryAdmin() {
+  const resultado = await requisitarAdmin('/delivery-pedidos');
+  return resultado.pedidos || [];
+}
+
+export async function enviarPropostaDeliveryAdmin(id, dados) {
+  return requisitarAdmin(`/delivery-pedidos/${encodeURIComponent(id)}/proposta`, {
+    method: 'PATCH',
+    body: JSON.stringify(dados),
+  });
+}
+
 export async function listarPagamentosAdmin() {
   const resultado = await requisitarAdmin('/pagamentos');
   return resultado.pagamentos || [];

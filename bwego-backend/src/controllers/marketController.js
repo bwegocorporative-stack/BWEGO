@@ -4,7 +4,7 @@ const {
     gerarReferenciaPedido
 } = require('../utils/gerarReferencia');
 
-const METODOS_PAGAMENTO = new Set(['carteira', 'transferencia']);
+const METODOS_PAGAMENTO = new Set(['carteira', 'multicaixa_express']);
 
 function valorEmCentimos(valor) {
     const partes = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(valor));
@@ -46,7 +46,7 @@ exports.criarPedido = async (req, res) => {
     if (!METODOS_PAGAMENTO.has(metodo)) {
         return res.status(400).json({
             sucesso: false,
-            mensagem: 'Seleciona Bwé Go Wallet ou pagamento por referência.'
+            mensagem: 'Seleciona Bwé Wallet ou Multicaixa Express.'
         });
     }
     if (!Array.isArray(itens) || itens.length === 0 || itens.length > 100) {
@@ -141,6 +141,9 @@ exports.criarPedido = async (req, res) => {
         ].includes(parceiros[0].tipo_empresa)
             ? parceiros[0].tipo_empresa
             : 'outro';
+        const tipoServico = ['supermercado', 'farmacia'].includes(tipoEmpresa)
+            ? tipoEmpresa
+            : 'loja';
 
         const [pedido] = await conexao.execute(
             `INSERT INTO pedidos (
@@ -214,11 +217,12 @@ exports.criarPedido = async (req, res) => {
                     valor, valor_total, moeda, metodo_pagamento, estado,
                     referencia_transacao, provedor_pagamento, descricao,
                     data_pagamento
-                 ) VALUES (?, ?, ?, 'loja', ?, ?, ?, 'carteira', 'pago', ?, 'bwego_wallet', ?, NOW())`,
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, 'carteira', 'pago', ?, 'bwego_wallet', ?, NOW())`,
                 [
                     codigoPagamento,
                     usuarioId,
                     pedido.insertId,
+                    tipoServico,
                     subtotal,
                     subtotal,
                     carteira.moeda,
@@ -248,20 +252,20 @@ exports.criarPedido = async (req, res) => {
                 ]
             );
         } else {
-            referencia = gerarReferenciaPagamento();
+            referencia = null;
             const [pagamento] = await conexao.execute(
                 `INSERT INTO pagamentos (
                     codigo_pagamento, usuario_id, pedido_id, tipo_servico,
                     valor, valor_total, moeda, metodo_pagamento, estado,
                     referencia_transacao, descricao
-                 ) VALUES (?, ?, ?, 'loja', ?, ?, 'AOA', 'transferencia', 'pendente', ?, ?)`,
+                 ) VALUES (?, ?, ?, ?, ?, ?, 'AOA', 'multicaixa_express', 'pendente', NULL, ?)`,
                 [
                     codigoPagamento,
                     usuarioId,
                     pedido.insertId,
+                    tipoServico,
                     subtotal,
                     subtotal,
-                    referencia,
                     `Compra ${codigoPedido}`
                 ]
             );
@@ -273,7 +277,7 @@ exports.criarPedido = async (req, res) => {
             sucesso: true,
             mensagem: metodo === 'carteira'
                 ? 'Compra paga com Bwé Go Wallet.'
-                : 'Pedido criado. Usa a referência para concluir o pagamento.',
+                : 'Pedido criado. O pagamento Multicaixa Express aguarda confirmação.',
             pedido: {
                 id: pedido.insertId,
                 codigo_pedido: codigoPedido,
@@ -303,7 +307,7 @@ exports.listarPedidos = async (req, res) => {
     try {
         const [pedidos] = await db.execute(
             `SELECT
-                p.id, p.codigo_pedido, p.estado, p.estado_pagamento,
+                p.id, p.codigo_pedido, p.tipo, p.estado, p.estado_pagamento,
                 p.subtotal, p.valor_total, p.metodo_pagamento, p.created_at,
                 pa.id AS parceiro_id, pa.nome_comercial AS parceiro_nome,
                 pa.logotipo AS parceiro_logo,
@@ -311,7 +315,8 @@ exports.listarPedidos = async (req, res) => {
              FROM pedidos p
              LEFT JOIN parceiros pa ON pa.id = p.parceiro_id
              LEFT JOIN pagamentos pg ON pg.pedido_id = p.id
-             WHERE p.usuario_id = ? AND pg.tipo_servico = 'loja'
+             WHERE p.usuario_id = ?
+               AND pg.tipo_servico IN ('loja', 'farmacia', 'supermercado')
              ORDER BY p.created_at DESC
              LIMIT 100`,
             [req.user.id]

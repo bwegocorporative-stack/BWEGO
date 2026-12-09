@@ -114,7 +114,7 @@ exports.autorizarPagamento = async (req, res) => {
         conexao = await db.getConnection();
         await conexao.beginTransaction();
         const [pagamentos] = await conexao.execute(
-            `SELECT id, usuario_id, pedido_id, tipo_servico, valor_total,
+            `SELECT id, codigo_pagamento, usuario_id, pedido_id, tipo_servico, valor_total,
                     moeda, estado, provedor_pagamento
              FROM pagamentos
              WHERE id = ?
@@ -174,7 +174,10 @@ exports.autorizarPagamento = async (req, res) => {
                     pagamento.codigo_pagamento
                 ]
             );
-        } else if (pagamento.pedido_id && pagamento.tipo_servico === 'loja') {
+        } else if (
+            pagamento.pedido_id &&
+            ['loja', 'farmacia', 'supermercado'].includes(pagamento.tipo_servico)
+        ) {
             const [pedidoAtualizado] = await conexao.execute(
                 `UPDATE pedidos
                  SET estado = 'confirmado', estado_pagamento = 'pago'
