@@ -20,6 +20,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import * as Location from "expo-location";
 import MapView, { Marker, Polyline } from "../../components/TripMap";
+import DistanciaDestino from "../../components/DistanciaDestino";
 import {
   atualizarEstadoViagem,
   avaliarViagem,
@@ -32,6 +33,7 @@ import {
 } from "../../services/viagens";
 import { listarMotoristasPerto } from "../../services/motoristas";
 import { confirmarAcao, mostrarAlerta } from "../../utils/dialogs";
+import { calcularDistanciaKm } from "../../utils/distancia";
 
 // =====================================================
 // CONFIGURAÇÕES
@@ -162,19 +164,7 @@ function mapearEstadoPedido(estado) {
 // =====================================================
 
 function calcularDistancia(origem, destino) {
-  const raioTerra = 6371;
-  const rad = (valor) => (valor * Math.PI) / 180;
-
-  const dLat = rad(destino.latitude - origem.latitude);
-  const dLon = rad(destino.longitude - origem.longitude);
-
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(rad(origem.latitude)) *
-      Math.cos(rad(destino.latitude)) *
-      Math.sin(dLon / 2) ** 2;
-
-  return raioTerra * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return calcularDistanciaKm(origem, destino);
 }
 
 function formatarKz(valor) {
@@ -397,6 +387,19 @@ export default function ViagensScreen() {
   const viagemAtual = viagens.find(
     (viagem) => String(viagem.id) === String(pedidoId)
   );
+  const distanciaRestanteKm =
+    viagemAtual?.estado === "em_andamento"
+      ? calcularDistanciaKm(
+          {
+            latitude: viagemAtual.motorista_latitude,
+            longitude: viagemAtual.motorista_longitude,
+          },
+          {
+            latitude: viagemAtual.destino_latitude,
+            longitude: viagemAtual.destino_longitude,
+          }
+        )
+      : null;
 
   useFocusEffect(
     React.useCallback(() => {
@@ -1961,16 +1964,19 @@ export default function ViagensScreen() {
                   </Text>
 
                   {viagemAtual?.estado === "em_andamento" && (
-                    <TouchableOpacity
-                      style={styles.finishButton}
-                      onPress={concluirPedido}
-                      disabled={carregandoPedido}
-                      accessibilityRole="button"
-                    >
-                      <Text style={styles.finishButtonText}>
-                        Concluir viagem antes do destino
-                      </Text>
-                    </TouchableOpacity>
+                    <>
+                      <DistanciaDestino distanciaKm={distanciaRestanteKm} />
+                      <TouchableOpacity
+                        style={styles.finishButton}
+                        onPress={concluirPedido}
+                        disabled={carregandoPedido}
+                        accessibilityRole="button"
+                      >
+                        <Text style={styles.finishButtonText}>
+                          Concluir viagem antes do destino
+                        </Text>
+                      </TouchableOpacity>
+                    </>
                   )}
 
                   <TouchableOpacity
@@ -2053,16 +2059,19 @@ export default function ViagensScreen() {
                 {estadoPedido === "encontrado" ? renderMotorista() : null}
                 <Text style={styles.requestId}>Pedido #{pedidoId}</Text>
                 {viagemAtual?.estado === "em_andamento" && (
-                  <TouchableOpacity
-                    style={styles.finishButton}
-                    onPress={concluirPedido}
-                    disabled={carregandoPedido}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.finishButtonText}>
-                      Concluir viagem antes do destino
-                    </Text>
-                  </TouchableOpacity>
+                  <>
+                    <DistanciaDestino distanciaKm={distanciaRestanteKm} />
+                    <TouchableOpacity
+                      style={styles.finishButton}
+                      onPress={concluirPedido}
+                      disabled={carregandoPedido}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.finishButtonText}>
+                        Concluir viagem antes do destino
+                      </Text>
+                    </TouchableOpacity>
+                  </>
                 )}
                 <TouchableOpacity
                   style={styles.cancelButton}

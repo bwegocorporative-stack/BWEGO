@@ -583,7 +583,25 @@ exports.listar = async (req, res) => {
                 m.matricula AS motorista_matricula,
                 m.marca_veiculo,
                 m.modelo_veiculo,
-                m.cor_veiculo
+                m.cor_veiculo,
+                CASE
+                    WHEN v.estado = 'em_andamento'
+                     AND m.localizacao_atualizada_em >= DATE_SUB(
+                         CURRENT_TIMESTAMP,
+                         INTERVAL 60 SECOND
+                     )
+                    THEN m.latitude
+                    ELSE NULL
+                END AS motorista_latitude,
+                CASE
+                    WHEN v.estado = 'em_andamento'
+                     AND m.localizacao_atualizada_em >= DATE_SUB(
+                         CURRENT_TIMESTAMP,
+                         INTERVAL 60 SECOND
+                     )
+                    THEN m.longitude
+                    ELSE NULL
+                END AS motorista_longitude
              FROM viagens v
              INNER JOIN usuarios u
                 ON u.id = v.usuario_id
@@ -817,7 +835,25 @@ exports.buscarPorId = async (req, res) => {
                 m.matricula AS motorista_matricula,
                 m.marca_veiculo,
                 m.modelo_veiculo,
-                m.cor_veiculo
+                m.cor_veiculo,
+                CASE
+                    WHEN v.estado = 'em_andamento'
+                     AND m.localizacao_atualizada_em >= DATE_SUB(
+                         CURRENT_TIMESTAMP,
+                         INTERVAL 60 SECOND
+                     )
+                    THEN m.latitude
+                    ELSE NULL
+                END AS motorista_latitude,
+                CASE
+                    WHEN v.estado = 'em_andamento'
+                     AND m.localizacao_atualizada_em >= DATE_SUB(
+                         CURRENT_TIMESTAMP,
+                         INTERVAL 60 SECOND
+                     )
+                    THEN m.longitude
+                    ELSE NULL
+                END AS motorista_longitude
              FROM viagens v
              INNER JOIN usuarios u
                 ON u.id = v.usuario_id

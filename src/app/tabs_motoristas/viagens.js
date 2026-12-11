@@ -15,9 +15,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import * as Location from "expo-location";
 import MapView, { Marker, Polyline } from "../../components/TripMap";
+import DistanciaDestino from "../../components/DistanciaDestino";
 import { API_URL } from "../../config/api";
 import { obterToken, terminarSessao } from "../../services/authSession";
 import { confirmarAcao, mostrarAlerta } from "../../utils/dialogs";
+import { calcularDistanciaKm } from "../../utils/distancia";
 import {
   atualizarDisponibilidadeMotorista,
   atualizarLocalizacaoMotorista,
@@ -619,6 +621,10 @@ export default function MotoristaScreen() {
   const ocupado = motorista?.disponibilidade === "ocupado";
   const origemAtiva = coordenadasViagem(viagemAtiva, "origem");
   const destinoAtivo = coordenadasViagem(viagemAtiva, "destino");
+  const distanciaRestanteKm =
+    viagemAtiva?.estado === "em_andamento"
+      ? calcularDistanciaKm(posicao, destinoAtivo)
+      : null;
   const coordenadasPerfil =
     coordenadasValidas(motorista?.latitude, motorista?.longitude)
       ? {
@@ -970,6 +976,9 @@ export default function MotoristaScreen() {
                     </Text>
                   </View>
                 </View>
+                {viagemAtiva.estado === "em_andamento" && (
+                  <DistanciaDestino distanciaKm={distanciaRestanteKm} />
+                )}
                 <Text style={styles.paymentInfo}>
                   Pagamento: {formatarMetodoPagamento(viagemAtiva.metodo_pagamento)}
                 </Text>
