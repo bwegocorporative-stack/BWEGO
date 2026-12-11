@@ -158,7 +158,7 @@ export default function RecoveryRequestScreen() {
               setRequestError("");
             }}
             placeholder={
-              channel === "phone" ? "923456789 ou +244923456789" : "nome@email.com"
+              channel === "phone" ? "900000000" : "nome@email.com"
             }
             placeholderTextColor="#8A93A1"
             returnKeyType="done"

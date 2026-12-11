@@ -58,7 +58,7 @@ export async function aceitarViagemMotorista(id) {
   });
 }
 
-export async function atualizarEstadoViagemMotorista(id, estado) {
+export async function atualizarEstadoViagem(id, estado) {
   return requisitarViagens(`/${encodeURIComponent(id)}/estado`, {
     method: 'PATCH',
     body: JSON.stringify({ estado }),
@@ -95,10 +95,12 @@ export async function obterViagem(id) {
   return requisitarViagens(`/${encodeURIComponent(id)}`);
 }
 
-export async function cancelarViagem(id) {
+export async function cancelarViagem(id, motivoCancelamento) {
   return requisitarViagens(`/${encodeURIComponent(id)}/cancelar`, {
     method: 'PATCH',
-    body: JSON.stringify({}),
+    body: JSON.stringify({
+      motivo_cancelamento: motivoCancelamento,
+    }),
   });
 }
 

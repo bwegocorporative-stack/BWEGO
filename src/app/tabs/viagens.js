@@ -21,6 +21,7 @@ import { useFocusEffect } from "expo-router";
 import * as Location from "expo-location";
 import MapView, { Marker, Polyline } from "../../components/TripMap";
 import {
+  atualizarEstadoViagem,
   avaliarViagem,
   cancelarViagem,
   criarViagem,
@@ -30,6 +31,7 @@ import {
   geocodificarEndereco,
 } from "../../services/viagens";
 import { listarMotoristasPerto } from "../../services/motoristas";
+import { confirmarAcao, mostrarAlerta } from "../../utils/dialogs";
 
 // =====================================================
 // CONFIGURAÇÕES
@@ -195,14 +197,16 @@ function extrairLocalizacao(enderecoNativo, enderecoGeografico) {
         enderecoNativo?.residential ||
         enderecoNativo?.suburb ||
         enderecoNativo?.village ||
-        enderecoNativo?.town
+        enderecoNativo?.town ||
+        enderecoNativo?.locality ||
+        enderecoNativo?.city
     );
   const provincia =
     limparComponenteEndereco(enderecoGeografico?.provincia) ||
     limparComponenteEndereco(
       enderecoNativo?.region || enderecoNativo?.province
     );
-  const municipioCandidato =
+  const municipio =
     limparComponenteEndereco(enderecoGeografico?.municipio) ||
     limparComponenteEndereco(
       enderecoNativo?.municipality ||
@@ -210,10 +214,6 @@ function extrairLocalizacao(enderecoNativo, enderecoGeografico) {
         enderecoNativo?.cityDistrict ||
         enderecoNativo?.city
     );
-  const municipio =
-    municipioCandidato?.toLocaleLowerCase() === provincia?.toLocaleLowerCase()
-      ? ""
-      : municipioCandidato;
   const pais =
     limparComponenteEndereco(enderecoGeografico?.pais) ||
     limparComponenteEndereco(enderecoNativo?.country);
@@ -394,6 +394,9 @@ export default function ViagensScreen() {
   const totalCanceladas = viagens.filter(
     (viagem) => ["cancelada", "rejeitada"].includes(viagem.estado)
   ).length;
+  const viagemAtual = viagens.find(
+    (viagem) => String(viagem.id) === String(pedidoId)
+  );
 
   useFocusEffect(
     React.useCallback(() => {
@@ -945,39 +948,79 @@ export default function ViagensScreen() {
   const cancelarPedido = () => {
     if (!pedidoId) return;
 
-    Alert.alert(
-      "Cancelar solicitação",
-      "Tens a certeza de que pretendes cancelar este pedido?",
-      [
-        {
-          text: "Não",
-          style: "cancel",
-        },
-        {
-          text: "Sim, cancelar",
-          style: "destructive",
-          onPress: executarCancelamento,
-        },
-      ]
-    );
+    confirmarAcao({
+      titulo: "Cancelar viagem",
+      mensagem: viagemAtual?.estado === "em_andamento"
+        ? "Tens a certeza de que pretendes cancelar a corrida durante a viagem?"
+        : "Tens a certeza de que pretendes cancelar esta solicitação?",
+      textoCancelamento: "Não",
+      textoConfirmacao: "Sim, cancelar",
+      destrutivo: true,
+      aoConfirmar: executarCancelamento,
+    });
+  };
+
+  const concluirPedido = () => {
+    if (!pedidoId) return;
+
+    confirmarAcao({
+      titulo: "Concluir viagem?",
+      mensagem:
+        "Podes terminar a corrida antes de chegar ao destino. Será registado o preço estimado da viagem.",
+      textoCancelamento: "Continuar viagem",
+      textoConfirmacao: "Concluir",
+      aoConfirmar: executarConclusao,
+    });
+  };
+
+  const executarConclusao = async () => {
+    try {
+      setCarregandoPedido(true);
+      await atualizarEstadoViagem(pedidoId, "concluida");
+      setEstadoPedido("concluido");
+      setMotorista(null);
+
+      try {
+        setViagens(await listarViagens());
+      } catch (error) {
+        setErroViagens(
+          error.message || "Não foi possível atualizar o histórico."
+        );
+      }
+
+      mostrarAlerta("Viagem concluída", "A corrida foi finalizada com sucesso.");
+    } catch (error) {
+      mostrarAlerta(
+        "Erro",
+        error.message || "Não foi possível concluir a viagem."
+      );
+    } finally {
+      setCarregandoPedido(false);
+    }
   };
 
   const executarCancelamento = async () => {
     try {
       setCarregandoPedido(true);
 
-      await cancelarViagem(pedidoId);
+      await cancelarViagem(pedidoId, "Cancelada pelo passageiro.");
 
       setEstadoPedido("cancelado");
       setMotorista(null);
-      setViagens(await listarViagens());
+      try {
+        setViagens(await listarViagens());
+      } catch (error) {
+        setErroViagens(
+          error.message || "Não foi possível atualizar o histórico."
+        );
+      }
 
-      Alert.alert(
+      mostrarAlerta(
         "Pedido cancelado",
         "A tua solicitação foi cancelada."
       );
     } catch (error) {
-      Alert.alert("Erro", error.message || "Não foi possível cancelar a viagem.");
+      mostrarAlerta("Erro", error.message || "Não foi possível cancelar a viagem.");
     } finally {
       setCarregandoPedido(false);
     }
@@ -1905,7 +1948,9 @@ export default function ViagensScreen() {
                     />
 
                     <Text style={styles.foundBannerText}>
-                      Motorista encontrado!
+                      {viagemAtual?.estado === "em_andamento"
+                        ? "Viagem em andamento"
+                        : "Motorista encontrado!"}
                     </Text>
                   </View>
 
@@ -1915,15 +1960,44 @@ export default function ViagensScreen() {
                     Pedido #{pedidoId}
                   </Text>
 
+                  {viagemAtual?.estado === "em_andamento" && (
+                    <TouchableOpacity
+                      style={styles.finishButton}
+                      onPress={concluirPedido}
+                      disabled={carregandoPedido}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.finishButtonText}>
+                        Concluir viagem antes do destino
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
                   <TouchableOpacity
                     style={styles.cancelButton}
                     onPress={cancelarPedido}
                     disabled={carregandoPedido}
                   >
                     <Text style={styles.cancelButtonText}>
-                      Cancelar viagem
+                      {viagemAtual?.estado === "em_andamento"
+                        ? "Cancelar corrida"
+                        : "Cancelar viagem"}
                     </Text>
                   </TouchableOpacity>
+                </View>
+              )}
+
+              {estadoPedido === "concluido" && (
+                <View style={styles.cancelledCard}>
+                  <Ionicons
+                    name="checkmark-circle-outline"
+                    size={35}
+                    color="#16A36A"
+                  />
+                  <Text style={styles.completedTitle}>Viagem concluída</Text>
+                  <Text style={styles.cancelledText}>
+                    A corrida foi finalizada.
+                  </Text>
                 </View>
               )}
 
@@ -1965,6 +2039,45 @@ export default function ViagensScreen() {
               )}
             </View>
           )}
+
+          {!(destinoConfirmado && precoEstimado !== null) &&
+            ["procurando", "encontrado"].includes(estadoPedido) && (
+              <View style={styles.activeRideCard}>
+                <Text style={styles.activeRideTitle}>
+                  {viagemAtual?.estado === "em_andamento"
+                    ? "Corrida em andamento"
+                    : estadoPedido === "procurando"
+                      ? "À procura de motorista"
+                      : "Motorista encontrado"}
+                </Text>
+                {estadoPedido === "encontrado" ? renderMotorista() : null}
+                <Text style={styles.requestId}>Pedido #{pedidoId}</Text>
+                {viagemAtual?.estado === "em_andamento" && (
+                  <TouchableOpacity
+                    style={styles.finishButton}
+                    onPress={concluirPedido}
+                    disabled={carregandoPedido}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.finishButtonText}>
+                      Concluir viagem antes do destino
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  style={styles.cancelButton}
+                  onPress={cancelarPedido}
+                  disabled={carregandoPedido}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.cancelButtonText}>
+                    {viagemAtual?.estado === "em_andamento"
+                      ? "Cancelar corrida"
+                      : "Cancelar viagem"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
         </View>
 
         {/* HISTÓRICO */}
@@ -2922,6 +3035,23 @@ const styles = StyleSheet.create({
     marginTop: 15,
   },
 
+  activeRideCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: "#E7ECEF",
+    padding: 18,
+    marginTop: 16,
+    alignItems: "center",
+  },
+
+  activeRideTitle: {
+    color: "#173B70",
+    fontSize: 15,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+
   searchingTitle: {
     fontSize: 16,
     fontWeight: "900",
@@ -2950,6 +3080,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingVertical: 12,
     borderRadius: 11,
+  },
+
+  finishButton: {
+    minHeight: 46,
+    marginTop: 16,
+    paddingHorizontal: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 11,
+    backgroundColor: "#16A36A",
+  },
+
+  finishButtonText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "900",
+    textAlign: "center",
   },
 
   cancelButtonText: {
@@ -3105,6 +3252,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "900",
     color: "#E65B5B",
+    marginTop: 8,
+  },
+
+  completedTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#16A36A",
     marginTop: 8,
   },
 

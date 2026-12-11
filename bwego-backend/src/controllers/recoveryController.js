@@ -1,7 +1,5 @@
 const recoveryService = require('../services/recoveryService');
 
-const GENERIC_REQUEST_MESSAGE = 'Se a conta existir, enviámos um código.';
-
 function logFailure(event, error) {
   console.error(`[recovery] ${event}`, {
     category: error?.category || error?.code || error?.name || 'UnknownError',
@@ -18,14 +16,32 @@ exports.request = async (req, res) => {
       identifier,
       ip: req.ip || req.socket?.remoteAddress || 'unknown',
     });
+    return res.status(200).json({
+      sucesso: true,
+      mensagem: 'Código de recuperação enviado.',
+    });
   } catch (error) {
     logFailure('request_failed', error);
+    if (
+      error.code === 'INVALID_IDENTIFIER' ||
+      error.code === 'IDENTIFIER_NOT_REGISTERED'
+    ) {
+      return res.status(400).json({
+        sucesso: false,
+        mensagem: error.message,
+      });
+    }
+    if (error.code === 'RATE_LIMITED') {
+      return res.status(429).json({
+        sucesso: false,
+        mensagem: error.message,
+      });
+    }
+    return res.status(503).json({
+      sucesso: false,
+      mensagem: 'Não foi possível enviar o código. Tente novamente.',
+    });
   }
-
-  return res.status(200).json({
-    sucesso: true,
-    mensagem: GENERIC_REQUEST_MESSAGE,
-  });
 };
 
 exports.verify = async (req, res) => {

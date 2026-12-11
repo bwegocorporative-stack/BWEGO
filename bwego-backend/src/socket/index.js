@@ -4,7 +4,6 @@ const motoristasSocket = require('./motoristasSocket');
 const viagensSocket = require('./viagensSocket');
 const entregasSocket = require('./entregasSocket');
 const pedidosSocket = require('./pedidosSocket');
-const notificacoesSocket = require('./notificacoesSocket');
 
 function configurarSockets(io) {
     io.on('connection', (socket) => {
@@ -15,7 +14,6 @@ function configurarSockets(io) {
         viagensSocket(io, socket);
         entregasSocket(io, socket);
         pedidosSocket(io, socket);
-        notificacoesSocket(io, socket);
 
         socket.on('disconnect', () => {
             console.log('Cliente desconectado:', socket.id);

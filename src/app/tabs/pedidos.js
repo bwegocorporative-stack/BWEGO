@@ -27,10 +27,16 @@ const FILTROS = [
   "Todos",
   "A aguardar aprovação",
   "A aguardar confirmação",
+  "Confirmado",
   "Em preparação",
+  "Pronto",
+  "A aguardar motorista",
+  "A caminho",
   "A aguardar pagamento",
+  "Concluído",
   "Entregue",
   "Cancelado",
+  "Reembolsado",
 ];
 
 function estadoPedido(estado) {
@@ -39,13 +45,38 @@ function estadoPedido(estado) {
     aguardando_confirmacao: ["A aguardar confirmação", "#5475CF"],
     em_preparacao: ["Em preparação", "#E89B35"],
     preparando: ["Em preparação", "#E89B35"],
+    pronto: ["Pronto", "#E89B35"],
+    aguardando_motorista: ["A aguardar motorista", "#E89B35"],
+    a_caminho: ["A caminho", "#5475CF"],
+    em_entrega: ["A caminho", "#5475CF"],
     pendente: ["A aguardar pagamento", "#E89B35"],
     confirmado: ["Confirmado", "#16A36A"],
+    concluido: ["Concluído", "#16A36A"],
     entregue: ["Entregue", "#16A36A"],
     cancelado: ["Cancelado", "#E65B5B"],
     reembolsado: ["Reembolsado", "#777777"],
   };
   return estados[estado] || ["Em processamento", "#777777"];
+}
+
+function estadoPagamento(estado) {
+  const estados = {
+    pendente: "A aguardar pagamento",
+    pago: "Pago",
+    falhado: "Falhado",
+    cancelado: "Cancelado",
+    reembolsado: "Reembolsado",
+  };
+  return estados[estado] || "Não disponível";
+}
+
+function metodoPagamento(metodo) {
+  const metodos = {
+    carteira: "Bwé Wallet",
+    multicaixa_express: "Multicaixa Express",
+    transferencia: "Transferência bancária",
+  };
+  return metodos[metodo] || metodo;
 }
 
 function formatarKz(valor) {
@@ -64,6 +95,7 @@ export default function PedidosScreen() {
   const [pedidos, setPedidos] = useState([]);
   const [filtro, setFiltro] = useState("Todos");
   const [modalDelivery, setModalDelivery] = useState(false);
+  const [pedidoSelecionado, setPedidoSelecionado] = useState(null);
   const [nomeProduto, setNomeProduto] = useState("");
   const [descricaoProduto, setDescricaoProduto] = useState("");
   const [fotoProduto, setFotoProduto] = useState(null);
@@ -144,6 +176,11 @@ export default function PedidosScreen() {
       pathname: "/market",
       params: { tipo: servico === "Farmácia" ? "farmacia" : "mercado" },
     });
+  };
+
+  const abrirPedido = (pedido) => {
+    setModalDelivery(false);
+    setPedidoSelecionado(pedido);
   };
 
   const escolherFotoProduto = async () => {
@@ -248,6 +285,7 @@ export default function PedidosScreen() {
                     "A aguardar aprovação",
                     "A aguardar confirmação",
                     "Em preparação",
+                    "A caminho",
                   ].includes(pedido.estadoLabel),
                 ).length,
               ).padStart(1, "0")}
@@ -260,11 +298,13 @@ export default function PedidosScreen() {
           <View style={styles.summaryItem}>
             <Text style={[styles.summaryNumber, { color: "#16A36A" }]}>
               {String(
-                pedidos.filter((pedido) => pedido.estadoLabel === "Entregue")
+                pedidos.filter((pedido) =>
+                  ["Concluído", "Entregue"].includes(pedido.estadoLabel),
+                )
                   .length,
               ).padStart(1, "0")}
             </Text>
-            <Text style={styles.summaryLabel}>Entregues</Text>
+            <Text style={styles.summaryLabel}>Concluídos</Text>
           </View>
         </View>
 
@@ -371,9 +411,14 @@ export default function PedidosScreen() {
                   <Text style={styles.orderId}>Pedido #{pedido.id}</Text>
                 </View>
 
-                <Text style={styles.orderPrice}>
-                  {formatarKz(pedido.preco)}
-                </Text>
+                <View style={styles.orderAmount}>
+                  <Text style={styles.orderAmountLabel}>
+                    {pedido.estado_pagamento === "pago" ? "Total" : "A pagar"}
+                  </Text>
+                  <Text style={styles.orderPrice}>
+                    {formatarKz(pedido.preco)}
+                  </Text>
+                </View>
               </View>
 
               {pedido.tipo === "delivery" && pedido.foto_url ? (
@@ -402,7 +447,12 @@ export default function PedidosScreen() {
                   </Text>
                 </View>
 
-                <TouchableOpacity style={styles.detailsButton}>
+                <TouchableOpacity
+                  style={styles.detailsButton}
+                  onPress={() => abrirPedido(pedido)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver detalhes do pedido ${pedido.codigo_pedido || pedido.id}`}
+                >
                   <Text style={styles.detailsText}>Ver pedido</Text>
 
                   <Ionicons name="chevron-forward" size={16} color="#16A36A" />
@@ -545,6 +595,181 @@ export default function PedidosScreen() {
                 <Text style={styles.submitButtonText}>Enviar solicitação</Text>
               )}
             </TouchableOpacity>
+          </ScrollView>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={Boolean(pedidoSelecionado)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPedidoSelecionado(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <ScrollView
+            style={styles.deliverySheet}
+            contentContainerStyle={styles.deliveryContent}
+          >
+            {pedidoSelecionado ? (
+              <>
+                <View style={styles.modalHeader}>
+                  <View style={styles.detailHeading}>
+                    <View
+                      style={[
+                        styles.serviceIcon,
+                        { backgroundColor: `${pedidoSelecionado.cor}18` },
+                      ]}
+                    >
+                      <Ionicons
+                        name={pedidoSelecionado.icon}
+                        size={24}
+                        color={pedidoSelecionado.cor}
+                      />
+                    </View>
+                    <View style={styles.detailHeadingText}>
+                      <Text style={styles.modalTitle}>
+                        {pedidoSelecionado.servico}
+                      </Text>
+                      <Text style={styles.modalSubtitle}>
+                        Pedido {pedidoSelecionado.codigo_pedido || `#${pedidoSelecionado.id}`}
+                      </Text>
+                    </View>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setPedidoSelecionado(null)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Fechar detalhes do pedido"
+                  >
+                    <Ionicons
+                      name="close-circle-outline"
+                      size={27}
+                      color="#667085"
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.detailStatus}>
+                  <View
+                    style={[
+                      styles.statusDot,
+                      { backgroundColor: pedidoSelecionado.estadoCor },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.detailStatusText,
+                      { color: pedidoSelecionado.estadoCor },
+                    ]}
+                  >
+                    {pedidoSelecionado.estadoLabel}
+                  </Text>
+                </View>
+
+                <View style={styles.detailSection}>
+                  <Text style={styles.detailLabel}>Data do pedido</Text>
+                  <Text style={styles.detailValue}>
+                    {formatarData(pedidoSelecionado.data)}
+                  </Text>
+                </View>
+
+                {pedidoSelecionado.tipo === "delivery" ? (
+                  <>
+                    {pedidoSelecionado.foto_url ? (
+                      <Image
+                        source={{ uri: pedidoSelecionado.foto_url }}
+                        style={styles.detailProductImage}
+                        resizeMode="cover"
+                      />
+                    ) : null}
+                    <View style={styles.detailSection}>
+                      <Text style={styles.detailLabel}>Produto</Text>
+                      <Text style={styles.detailValue}>
+                        {pedidoSelecionado.nome_produto}
+                      </Text>
+                    </View>
+                    <View style={styles.detailSection}>
+                      <Text style={styles.detailLabel}>Descrição</Text>
+                      <Text style={styles.detailValue}>
+                        {pedidoSelecionado.descricao || "Sem descrição adicional."}
+                      </Text>
+                    </View>
+                    {pedidoSelecionado.resposta_admin ? (
+                      <View style={styles.detailSection}>
+                        <Text style={styles.detailLabel}>Mensagem do Bwé Delivery</Text>
+                        <Text style={styles.detailValue}>
+                          {pedidoSelecionado.resposta_admin}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.detailTotalRow}>
+                      <Text style={styles.detailLabel}>Preço proposto</Text>
+                      <Text style={styles.detailTotal}>
+                        {formatarKz(pedidoSelecionado.preco)}
+                      </Text>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <View style={styles.detailSection}>
+                      <Text style={styles.detailLabel}>Empresa</Text>
+                      <Text style={styles.detailValue}>
+                        {pedidoSelecionado.parceiro_nome || "Não identificada"}
+                      </Text>
+                    </View>
+                    <Text style={styles.detailSectionTitle}>Produtos</Text>
+                    {(pedidoSelecionado.itens || []).map((item, index) => (
+                      <View
+                        key={`${item.produto_id || item.nome}-${index}`}
+                        style={styles.detailItem}
+                      >
+                        <View style={styles.detailItemInfo}>
+                          <Text style={styles.detailValue}>
+                            {item.quantidade} × {item.nome}
+                          </Text>
+                          <Text style={styles.detailLabel}>
+                            {formatarKz(item.preco_unitario)} cada
+                          </Text>
+                        </View>
+                        <Text style={styles.detailItemTotal}>
+                          {formatarKz(item.subtotal)}
+                        </Text>
+                      </View>
+                    ))}
+                    {pedidoSelecionado.endereco_entrega ? (
+                      <View style={styles.detailSection}>
+                        <Text style={styles.detailLabel}>Endereço de entrega</Text>
+                        <Text style={styles.detailValue}>
+                          {pedidoSelecionado.endereco_entrega}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.detailSection}>
+                      <Text style={styles.detailLabel}>Pagamento</Text>
+                      <Text style={styles.detailValue}>
+                        {estadoPagamento(pedidoSelecionado.estado_pagamento)}
+                        {pedidoSelecionado.metodo_pagamento
+                          ? ` · ${metodoPagamento(pedidoSelecionado.metodo_pagamento)}`
+                          : ""}
+                      </Text>
+                    </View>
+                    {pedidoSelecionado.referencia ? (
+                      <View style={styles.detailSection}>
+                        <Text style={styles.detailLabel}>Referência</Text>
+                        <Text style={styles.detailValue}>
+                          {pedidoSelecionado.referencia}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.detailTotalRow}>
+                      <Text style={styles.detailLabel}>Total</Text>
+                      <Text style={styles.detailTotal}>
+                        {formatarKz(pedidoSelecionado.valor_total)}
+                      </Text>
+                    </View>
+                  </>
+                )}
+              </>
+            ) : null}
           </ScrollView>
         </View>
       </Modal>
@@ -745,6 +970,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "900",
     color: "#101820",
+    marginTop: 3,
+  },
+  orderAmount: {
+    alignItems: "flex-end",
+  },
+  orderAmountLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#777",
   },
   historyProductImage: {
     width: "100%",
@@ -926,6 +1160,86 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     marginTop: 5,
+  },
+  detailHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  detailHeadingText: {
+    flex: 1,
+  },
+  detailStatus: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: "#F8FAF9",
+    marginBottom: 8,
+  },
+  detailStatusText: {
+    fontSize: 13,
+    fontWeight: "900",
+  },
+  detailSection: {
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#EEF0F2",
+  },
+  detailSectionTitle: {
+    color: "#101820",
+    fontSize: 14,
+    fontWeight: "900",
+    marginTop: 16,
+    marginBottom: 5,
+  },
+  detailLabel: {
+    color: "#667085",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  detailValue: {
+    color: "#101820",
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  detailProductImage: {
+    width: "100%",
+    height: 190,
+    borderRadius: 13,
+    marginVertical: 10,
+    backgroundColor: "#F4F6F5",
+  },
+  detailItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#EEF0F2",
+  },
+  detailItemInfo: {
+    flex: 1,
+  },
+  detailItemTotal: {
+    color: "#101820",
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  detailTotalRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingTop: 16,
+  },
+  detailTotal: {
+    color: "#16A36A",
+    fontSize: 16,
+    fontWeight: "900",
   },
   fieldLabel: {
     color: "#344054",

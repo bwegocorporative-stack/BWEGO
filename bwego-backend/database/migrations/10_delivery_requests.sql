@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS delivery_solicitacoes (
         'aguardando_aprovacao',
         'aguardando_confirmacao',
         'em_preparacao',
+        'a_caminho',
+        'concluido',
         'cancelado'
     ) NOT NULL DEFAULT 'aguardando_aprovacao',
     preco DECIMAL(12,2) NULL,

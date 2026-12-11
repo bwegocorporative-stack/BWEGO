@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS `delivery_solicitacoes` (
   `nome_produto` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
   `descricao` text COLLATE utf8mb4_unicode_ci NOT NULL,
   `foto_url` text COLLATE utf8mb4_unicode_ci NOT NULL,
-  `estado` enum('aguardando_aprovacao','aguardando_confirmacao','em_preparacao','cancelado') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'aguardando_aprovacao',
+  `estado` enum('aguardando_aprovacao','aguardando_confirmacao','em_preparacao','a_caminho','concluido','cancelado') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'aguardando_aprovacao',
   `preco` decimal(12,2) DEFAULT NULL,
   `resposta_admin` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1198,7 +1198,7 @@ ALTER TABLE `motoristas`
 -- Restrições para tabelas `notificacoes`
 --
 ALTER TABLE `notificacoes`
-  ADD CONSTRAINT `fk_notificacoes_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+  ADD CONSTRAINT `fk_notificacoes_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
 -- Restrições para tabelas `pagamentos`

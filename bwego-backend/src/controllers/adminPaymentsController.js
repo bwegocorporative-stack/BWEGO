@@ -1,4 +1,8 @@
 const db = require('../config/db');
+const {
+    criarNotificacao,
+    emitirNotificacao
+} = require('../services/notificacoesService');
 
 function valorEmCentimos(valor) {
     const partes = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(valor));
@@ -18,6 +22,11 @@ exports.listarPedidos = async (req, res) => {
             `SELECT
                 p.id, p.codigo_pedido, p.estado, p.estado_pagamento,
                 p.subtotal, p.valor_total, p.metodo_pagamento, p.created_at,
+                (SELECT pg.id
+                 FROM pagamentos pg
+                 WHERE pg.pedido_id = p.id
+                 ORDER BY pg.id DESC
+                 LIMIT 1) AS pagamento_id,
                 u.nome AS cliente_nome, u.telefone AS cliente_telefone,
                 pa.nome_comercial AS parceiro_nome, pa.logotipo AS parceiro_logo
              FROM pedidos p
@@ -32,6 +41,91 @@ exports.listarPedidos = async (req, res) => {
         return res.status(500).json({
             sucesso: false,
             mensagem: 'Não foi possível carregar os pedidos.'
+        });
+    }
+};
+
+exports.atualizarEstadoPedido = async (req, res) => {
+    const pedidoId = Number(req.params.id);
+    const estado = req.body?.estado;
+    const estadosAnteriores = {
+        confirmado: ['pendente'],
+        preparando: ['confirmado'],
+        em_entrega: ['preparando', 'em_preparacao', 'pronto', 'aguardando_motorista'],
+        entregue: ['em_entrega'],
+        cancelado: [
+            'pendente',
+            'confirmado',
+            'preparando',
+            'em_preparacao',
+            'pronto',
+            'aguardando_motorista',
+            'em_entrega'
+        ]
+    };
+    const estadosPermitidos = estadosAnteriores[estado];
+
+    if (!Number.isSafeInteger(pedidoId) || pedidoId < 1 || !estadosPermitidos) {
+        return res.status(400).json({
+            sucesso: false,
+            mensagem: 'Identificador ou estado do pedido inválido.'
+        });
+    }
+
+    try {
+        const marcadores = estadosPermitidos.map(() => '?').join(', ');
+        const exigirPagamento = estado === 'cancelado'
+            ? ''
+            : "AND estado_pagamento = 'pago'";
+        const [resultado] = await db.execute(
+            `UPDATE pedidos
+             SET estado = ?
+             WHERE id = ? AND estado IN (${marcadores}) ${exigirPagamento}`,
+            [estado, pedidoId, ...estadosPermitidos]
+        );
+        if (resultado.affectedRows !== 1) {
+            const [pedidos] = await db.execute(
+                'SELECT id FROM pedidos WHERE id = ? LIMIT 1',
+                [pedidoId]
+            );
+            return res.status(pedidos.length ? 409 : 404).json({
+                sucesso: false,
+                mensagem: pedidos.length
+                    ? 'O pedido já não está no estado esperado para esta atualização.'
+                    : 'Pedido não encontrado.'
+            });
+        }
+
+        const [pedidosDoCliente] = await db.execute(
+            'SELECT usuario_id, codigo_pedido FROM pedidos WHERE id = ? LIMIT 1',
+            [pedidoId]
+        );
+        const pedido = Array.isArray(pedidosDoCliente) ? pedidosDoCliente[0] : null;
+        if (pedido?.usuario_id) {
+            try {
+                const notificacao = await criarNotificacao(db, {
+                    usuarioId: pedido.usuario_id,
+                    titulo: 'Actualização do pedido',
+                    mensagem: `O pedido ${pedido.codigo_pedido || `#${pedidoId}`} foi actualizado para ${estado.replace(/_/g, ' ')}.`,
+                    tipo: 'pedido',
+                    referenciaId: pedidoId
+                });
+                emitirNotificacao(req.app.get('io'), pedido.usuario_id, notificacao);
+            } catch (error) {
+                console.error('Erro ao criar notificação de estado do pedido:', error);
+            }
+        }
+
+        return res.status(200).json({
+            sucesso: true,
+            mensagem: 'Estado do pedido atualizado.',
+            estado
+        });
+    } catch (error) {
+        console.error('Erro ao atualizar estado do pedido:', error);
+        return res.status(500).json({
+            sucesso: false,
+            mensagem: 'Não foi possível atualizar o estado do pedido.'
         });
     }
 };
@@ -110,6 +204,7 @@ exports.autorizarPagamento = async (req, res) => {
     }
 
     let conexao;
+    let notificacaoPendente;
     try {
         conexao = await db.getConnection();
         await conexao.beginTransaction();
@@ -174,6 +269,13 @@ exports.autorizarPagamento = async (req, res) => {
                     pagamento.codigo_pagamento
                 ]
             );
+            notificacaoPendente = {
+                usuarioId: pagamento.usuario_id,
+                titulo: 'Carteira actualizada',
+                mensagem: `A recarga de ${pagamento.valor_total} ${pagamento.moeda} foi confirmada.`,
+                tipo: 'pagamento',
+                referenciaId: pagamento.id
+            };
         } else if (
             pagamento.pedido_id &&
             ['loja', 'farmacia', 'supermercado'].includes(pagamento.tipo_servico)
@@ -191,6 +293,13 @@ exports.autorizarPagamento = async (req, res) => {
                     mensagem: 'O pedido já foi processado ou não está disponível.'
                 });
             }
+            notificacaoPendente = {
+                usuarioId: pagamento.usuario_id,
+                titulo: 'Actualização do pedido',
+                mensagem: `O pedido #${pagamento.pedido_id} foi confirmado.`,
+                tipo: 'pedido',
+                referenciaId: pagamento.pedido_id
+            };
         } else {
             await conexao.rollback();
             return res.status(400).json({
@@ -208,7 +317,13 @@ exports.autorizarPagamento = async (req, res) => {
         if (pagamentoAtualizado.affectedRows !== 1) {
             throw new Error('O pagamento foi alterado durante a autorização.');
         }
+        const notificacao = await criarNotificacao(conexao, notificacaoPendente);
         await conexao.commit();
+        emitirNotificacao(
+            req.app.get('io'),
+            notificacaoPendente.usuarioId,
+            notificacao
+        );
         return res.status(200).json({
             sucesso: true,
             mensagem: 'Pagamento autorizado com sucesso.'

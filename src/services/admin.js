@@ -101,9 +101,23 @@ export async function listarPedidosAdmin() {
   return resultado.pedidos || [];
 }
 
+export async function atualizarEstadoPedidoAdmin(id, estado) {
+  return requisitarAdmin(`/pedidos/${encodeURIComponent(id)}/estado`, {
+    method: 'PATCH',
+    body: JSON.stringify({ estado }),
+  });
+}
+
 export async function listarSolicitacoesDeliveryAdmin() {
   const resultado = await requisitarAdmin('/delivery-pedidos');
   return resultado.pedidos || [];
+}
+
+export async function atualizarEstadoSolicitacaoDeliveryAdmin(id, estado) {
+  return requisitarAdmin(`/delivery-pedidos/${encodeURIComponent(id)}/estado`, {
+    method: 'PATCH',
+    body: JSON.stringify({ estado }),
+  });
 }
 
 export async function enviarPropostaDeliveryAdmin(id, dados) {

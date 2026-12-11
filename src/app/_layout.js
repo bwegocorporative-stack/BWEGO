@@ -110,7 +110,7 @@ export default function RootLayout() {
           <View style={styles.logoFrame}>
             <View style={styles.logoMat}>
               <Image
-                source={require("../../assets/images/bwego.png")}
+                source={require("../../assets/icon.png")}
                 style={styles.logo}
                 resizeMode="contain"
               />
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-
+    backgroundColor: "#FFFFFF",
     paddingHorizontal: 24,
   },
   brandBlock: {
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   logoFrame: {
-    width: "100%",
+    width: 216,
     padding: 8,
     borderWidth: 0,
   },
@@ -170,8 +170,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
   },
   logo: {
-    width: "100%",
-    height: "50%",
+    width: 200,
+    height: 200,
   },
   corner: {
     position: "absolute",

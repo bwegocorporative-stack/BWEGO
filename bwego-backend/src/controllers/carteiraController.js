@@ -1,5 +1,9 @@
 const db = require('../config/db');
 const {
+    criarNotificacao,
+    emitirNotificacao
+} = require('../services/notificacoesService');
+const {
     gerarReferenciaPagamento,
     gerarReferenciaTransferencia
 } = require('../utils/gerarReferencia');
@@ -432,8 +436,25 @@ exports.transferirSaldo = async (req, res) => {
             ]
         );
 
+        const notificacaoRemetente = await criarNotificacao(conexao, {
+            usuarioId: req.user.id,
+            titulo: 'Carteira actualizada',
+            mensagem: `Foi enviada uma transferência de ${valor} ${carteiraOrigem.moeda} para ${contaDestino.nome}.`,
+            tipo: 'pagamento',
+            referenciaId: pagamento.insertId
+        });
+        const notificacaoDestinatario = await criarNotificacao(conexao, {
+            usuarioId: contaDestino.id,
+            titulo: 'Saldo recebido',
+            mensagem: `Recebeste uma transferência de ${valor} ${carteiraDestino.moeda}.`,
+            tipo: 'pagamento',
+            referenciaId: pagamento.insertId
+        });
+
         await conexao.commit();
         transacaoIniciada = false;
+        emitirNotificacao(req.app.get('io'), req.user.id, notificacaoRemetente);
+        emitirNotificacao(req.app.get('io'), contaDestino.id, notificacaoDestinatario);
 
         return res.status(201).json({
             sucesso: true,

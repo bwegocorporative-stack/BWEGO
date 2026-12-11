@@ -85,6 +85,8 @@ function normalizarEnderecoGeografico(resultado) {
         endereco.municipality ||
         endereco.county ||
         endereco.city_district ||
+        endereco.city ||
+        endereco.town ||
         '';
     const provincia =
         endereco.state ||
@@ -1054,12 +1056,18 @@ exports.atualizarEstado = async (req, res) => {
             });
         }
 
-        if (viagem.motorista_usuario_id !== usuarioId) {
+        const ehMotorista = viagem.motorista_usuario_id === usuarioId;
+        const passageiroPodeConcluir =
+            viagem.usuario_id === usuarioId &&
+            viagem.estado === 'em_andamento' &&
+            estado === 'concluida';
+
+        if (!ehMotorista && !passageiroPodeConcluir) {
             await connection.rollback();
 
             return res.status(403).json({
                 sucesso: false,
-                mensagem: 'Não tens permissão para atualizar esta viagem.'
+                mensagem: 'Não tens permissão para atualizar o estado desta viagem.'
             });
         }
 

@@ -17,7 +17,9 @@ router.use(authMiddleware);
 
 router.get('/dashboard', adminOuGestorMiddleware, adminController.obterDashboard);
 router.get('/pedidos', adminMiddleware, adminPaymentsController.listarPedidos);
+router.patch('/pedidos/:id/estado', adminMiddleware, adminPaymentsController.atualizarEstadoPedido);
 router.get('/delivery-pedidos', adminMiddleware, deliveryRequestsController.listarSolicitacoesAdmin);
+router.patch('/delivery-pedidos/:id/estado', adminMiddleware, deliveryRequestsController.atualizarEstadoAdmin);
 router.patch('/delivery-pedidos/:id/proposta', adminMiddleware, deliveryRequestsController.enviarProposta);
 router.get('/pagamentos', adminMiddleware, adminPaymentsController.listarPagamentos);
 router.get('/transferencias', adminMiddleware, adminPaymentsController.listarTransferencias);

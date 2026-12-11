@@ -134,6 +134,12 @@ export default function TabsLayout() {
           title: "Perfil",
         }}
       />
+      <Tabs.Screen
+        name="notificacoes"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }

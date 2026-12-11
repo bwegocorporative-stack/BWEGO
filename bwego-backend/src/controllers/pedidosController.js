@@ -1,5 +1,9 @@
 
 const db = require('../config/db');
+const {
+    criarNotificacao,
+    emitirNotificacao
+} = require('../services/notificacoesService');
 
 // ============================================
 // BWÉ GO
@@ -343,6 +347,25 @@ exports.actualizarEstadoPedido = async (req, res) => {
             });
         }
 
+        const [pedidos] = await db.execute(
+            'SELECT usuario_id, codigo_pedido FROM pedidos WHERE id = ? LIMIT 1',
+            [id]
+        );
+        if (pedidos[0]?.usuario_id) {
+            try {
+                const notificacao = await criarNotificacao(db, {
+                    usuarioId: pedidos[0].usuario_id,
+                    titulo: 'Actualização do pedido',
+                    mensagem: `O pedido ${pedidos[0].codigo_pedido || `#${id}`} foi actualizado para ${estado_pedido.replace(/_/g, ' ')}.`,
+                    tipo: 'pedido',
+                    referenciaId: id
+                });
+                emitirNotificacao(req.app.get('io'), pedidos[0].usuario_id, notificacao);
+            } catch (error) {
+                console.error('Erro ao criar notificação de estado do pedido:', error);
+            }
+        }
+
         return res.json({
             sucesso: true,
             mensagem: 'Estado do pedido actualizado com sucesso.'
@@ -378,6 +401,25 @@ exports.cancelarPedido = async (req, res) => {
                 sucesso: false,
                 mensagem: 'Pedido não encontrado ou não pode ser cancelado.'
             });
+        }
+
+        const [pedidos] = await db.execute(
+            'SELECT usuario_id, codigo_pedido FROM pedidos WHERE id = ? LIMIT 1',
+            [id]
+        );
+        if (pedidos[0]?.usuario_id) {
+            try {
+                const notificacao = await criarNotificacao(db, {
+                    usuarioId: pedidos[0].usuario_id,
+                    titulo: 'Pedido cancelado',
+                    mensagem: `O pedido ${pedidos[0].codigo_pedido || `#${id}`} foi cancelado.`,
+                    tipo: 'pedido',
+                    referenciaId: id
+                });
+                emitirNotificacao(req.app.get('io'), pedidos[0].usuario_id, notificacao);
+            } catch (error) {
+                console.error('Erro ao criar notificação de cancelamento do pedido:', error);
+            }
         }
 
         return res.json({

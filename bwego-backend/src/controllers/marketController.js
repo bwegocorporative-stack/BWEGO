@@ -1,5 +1,9 @@
 const db = require('../config/db');
 const {
+    criarNotificacao,
+    emitirNotificacao
+} = require('../services/notificacoesService');
+const {
     gerarReferenciaPagamento,
     gerarReferenciaPedido
 } = require('../utils/gerarReferencia');
@@ -185,6 +189,7 @@ exports.criarPedido = async (req, res) => {
 
         let referencia = codigoPagamento;
         let pagamentoId;
+        let notificacaoCarteira;
         if (metodo === 'carteira') {
             await conexao.execute(
                 `INSERT INTO carteiras (usuario_id)
@@ -251,6 +256,13 @@ exports.criarPedido = async (req, res) => {
                     codigoPagamento
                 ]
             );
+            notificacaoCarteira = await criarNotificacao(conexao, {
+                usuarioId,
+                titulo: 'Carteira actualizada',
+                mensagem: `Foi debitado ${subtotal} ${carteira.moeda} da tua carteira pela compra ${codigoPedido}.`,
+                tipo: 'pagamento',
+                referenciaId: pedido.insertId
+            });
         } else {
             referencia = null;
             const [pagamento] = await conexao.execute(
@@ -273,6 +285,9 @@ exports.criarPedido = async (req, res) => {
         }
 
         await conexao.commit();
+        if (notificacaoCarteira) {
+            emitirNotificacao(req.app.get('io'), usuarioId, notificacaoCarteira);
+        }
         return res.status(201).json({
             sucesso: true,
             mensagem: metodo === 'carteira'
@@ -308,7 +323,8 @@ exports.listarPedidos = async (req, res) => {
         const [pedidos] = await db.execute(
             `SELECT
                 p.id, p.codigo_pedido, p.tipo, p.estado, p.estado_pagamento,
-                p.subtotal, p.valor_total, p.metodo_pagamento, p.created_at,
+                p.subtotal, p.valor_total, p.metodo_pagamento,
+                p.endereco_entrega, p.created_at,
                 pa.id AS parceiro_id, pa.nome_comercial AS parceiro_nome,
                 pa.logotipo AS parceiro_logo,
                 pg.id AS pagamento_id, pg.referencia_transacao AS referencia

@@ -2,16 +2,17 @@
   "expo": {
     "name": "BWÉ GO",
     "slug": "bwego",
-    "platforms": [
-      "ios",
-      "android",
-      "web"
-    ],
+    "platforms": ["ios", "android", "web"],
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/logo-app.png",
     "scheme": "bwego",
     "userInterfaceStyle": "light",
+    "web": {
+      "favicon": "./assets/images/logo-app.png",
+      "name": "BWÉ GO",
+      "shortName": "BWÉ GO"
+    },
     "ios": {
       "icon": "./assets/images/logo-app.png"
     },
@@ -34,7 +35,7 @@
         "@maplibre/maplibre-react-native",
         {
           "android": {
-           "nativeVariant": "opengl"
+            "nativeVariant": "opengl"
           }
         }
       ],
@@ -53,7 +54,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/logo-app.png",
           "imageWidth": 200,
           "resizeMode": "contain"

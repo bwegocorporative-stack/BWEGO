@@ -18,6 +18,10 @@ import {
   carregarPerfilUsuario,
   obterUsuario,
 } from "../../services/authSession";
+import {
+  ligarNotificacoes,
+  obterContagemNotificacoes,
+} from "../../services/notificacoes";
 import { obterEnderecoCoordenadas } from "../../services/viagens";
 
 const services = [
@@ -94,6 +98,7 @@ export default function HomeScreen() {
 
   const [aCarregarLocalizacao, setACarregarLocalizacao] = useState(true);
   const [erroLocalizacao, setErroLocalizacao] = useState("");
+  const [notificacoesNaoLidas, setNotificacoesNaoLidas] = useState(0);
 
   const navegar = (rota) => {
     router.push(rota);
@@ -223,6 +228,46 @@ export default function HomeScreen() {
     }, []),
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      let ativo = true;
+      obterContagemNotificacoes()
+        .then((resultado) => {
+          if (ativo) setNotificacoesNaoLidas(resultado.nao_lidas || 0);
+        })
+        .catch((error) => {
+          console.error("Erro ao consultar notificações:", error);
+        });
+
+      return () => {
+        ativo = false;
+      };
+    }, []),
+  );
+
+  useEffect(() => {
+    let desligarSocket = () => {};
+    let ativo = true;
+
+    ligarNotificacoes((notificacao) => {
+      if (ativo) {
+        setNotificacoesNaoLidas((contagem) => contagem + (notificacao.lida ? 0 : 1));
+      }
+    })
+      .then((desligar) => {
+        if (ativo) desligarSocket = desligar;
+        else desligar();
+      })
+      .catch((error) => {
+        console.error("Erro ao ligar notificações em tempo real:", error);
+      });
+
+    return () => {
+      ativo = false;
+      desligarSocket();
+    };
+  }, []);
+
   const primeiroNome = usuario?.nome?.trim().split(/\s+/)[0];
 
   return (
@@ -252,7 +297,9 @@ export default function HomeScreen() {
 
             <TouchableOpacity
               style={styles.notification}
-              onPress={() => navegar("/tabs/perfil")}
+              accessibilityRole="button"
+              accessibilityLabel={`Notificações${notificacoesNaoLidas ? `, ${notificacoesNaoLidas} não lidas` : ""}`}
+              onPress={() => navegar("/tabs/notificacoes")}
               activeOpacity={0.8}
             >
               <Ionicons
@@ -261,7 +308,13 @@ export default function HomeScreen() {
                 color="#173B70"
               />
 
-              <View style={styles.notificationDot} />
+              {notificacoesNaoLidas > 0 ? (
+                <View style={styles.notificationBadge}>
+                  <Text style={styles.notificationBadgeText}>
+                    {notificacoesNaoLidas > 99 ? "99+" : notificacoesNaoLidas}
+                  </Text>
+                </View>
+              ) : null}
             </TouchableOpacity>
           </View>
 
@@ -364,7 +417,7 @@ export default function HomeScreen() {
           </View>
 
           <TouchableOpacity onPress={() => navegar("/tabs/pedidos")}>
-            <Text style={styles.seeAll}>Ver todos</Text>
+            <Text style={styles.seeAll}>Ver pedidos</Text>
           </TouchableOpacity>
         </View>
 
@@ -571,14 +624,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  notificationDot: {
+  notificationBadge: {
     position: "absolute",
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#F5B51B",
-    top: 9,
-    right: 10,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "#D93025",
+    top: -4,
+    right: -4,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+
+  notificationBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    lineHeight: 13,
+    fontWeight: "800",
   },
 
   // LOCALIZAÇÃO

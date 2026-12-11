@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Linking,
   SafeAreaView,
@@ -18,6 +17,7 @@ import * as Location from "expo-location";
 import MapView, { Marker, Polyline } from "../../components/TripMap";
 import { API_URL } from "../../config/api";
 import { obterToken, terminarSessao } from "../../services/authSession";
+import { confirmarAcao, mostrarAlerta } from "../../utils/dialogs";
 import {
   atualizarDisponibilidadeMotorista,
   atualizarLocalizacaoMotorista,
@@ -25,7 +25,8 @@ import {
 } from "../../services/motoristas";
 import {
   aceitarViagemMotorista,
-  atualizarEstadoViagemMotorista,
+  atualizarEstadoViagem,
+  cancelarViagem,
   listarPedidosViagemPerto,
   listarViagens,
   obterViagemAtivaMotorista,
@@ -386,6 +387,16 @@ export default function MotoristaScreen() {
     };
   }, [motoristaId, estadoAprovacao, carregarAtividade]);
 
+  const viagemAtivaId = viagemAtiva?.id;
+
+  useEffect(() => {
+    if (!viagemAtivaId || estadoAprovacao !== "aprovado") return undefined;
+    const intervalo = setInterval(() => {
+      void carregarAtividade();
+    }, 10000);
+    return () => clearInterval(intervalo);
+  }, [viagemAtivaId, estadoAprovacao, carregarAtividade]);
+
   const carregarPerfil = async () => {
     setLoading(true);
     setErro("");
@@ -469,7 +480,7 @@ export default function MotoristaScreen() {
     setAcaoEmCurso(String(viagemAtiva.id));
     setErroAtividade("");
     try {
-      await atualizarEstadoViagemMotorista(viagemAtiva.id, novoEstado);
+      await atualizarEstadoViagem(viagemAtiva.id, novoEstado);
       const [ativa, viagens] = await Promise.all([
         obterViagemAtivaMotorista(),
         listarViagens(),
@@ -487,7 +498,7 @@ export default function MotoristaScreen() {
       if (novoEstado === "concluida") {
         const perfil = await buscarPerfil();
         if (perfil) setMotorista(perfil);
-        Alert.alert(
+        mostrarAlerta(
           "Viagem concluída",
           "Parabéns! A viagem foi finalizada com sucesso."
         );
@@ -495,6 +506,65 @@ export default function MotoristaScreen() {
     } catch (error) {
       setErroAtividade(
         error.message || "Não foi possível atualizar o estado da viagem."
+      );
+      await carregarAtividade();
+    } finally {
+      setAcaoEmCurso(null);
+    }
+  };
+
+  const confirmarAvancoViagem = () => {
+    if (viagemAtiva?.estado !== "em_andamento") {
+      void avancarViagem();
+      return;
+    }
+
+    confirmarAcao({
+      titulo: "Concluir viagem?",
+      mensagem:
+        "Podes terminar a corrida antes de chegar ao destino. Será registado o preço estimado da viagem.",
+      textoCancelamento: "Continuar viagem",
+      textoConfirmacao: "Concluir",
+      aoConfirmar: avancarViagem,
+    });
+  };
+
+  const cancelarViagemAtiva = () => {
+    if (!viagemAtiva) return;
+
+    confirmarAcao({
+      titulo: "Cancelar corrida?",
+      mensagem: "A corrida será cancelada e a tua disponibilidade será libertada.",
+      textoCancelamento: "Continuar viagem",
+      textoConfirmacao: "Cancelar corrida",
+      destrutivo: true,
+      aoConfirmar: executarCancelamentoViagem,
+    });
+  };
+
+  const executarCancelamentoViagem = async () => {
+    if (!viagemAtiva) return;
+    const viagemId = viagemAtiva.id;
+    setAcaoEmCurso(String(viagemId));
+    setErroAtividade("");
+
+    try {
+      await cancelarViagem(viagemId, "Cancelada pelo motorista.");
+      setViagemAtiva(null);
+      setPedidos([]);
+      mostrarAlerta("Corrida cancelada", "A corrida foi cancelada.");
+
+      try {
+        const perfil = await buscarPerfil();
+        if (perfil) setMotorista(perfil);
+      } catch (error) {
+        setErroAtividade(
+          error.message || "Corrida cancelada, mas não foi possível atualizar o perfil."
+        );
+      }
+    } catch (error) {
+      setErroAtividade(
+        error.message || "Não foi possível cancelar a corrida."
       );
       await carregarAtividade();
     } finally {
@@ -919,7 +989,7 @@ export default function MotoristaScreen() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.primaryButton}
-                    onPress={avancarViagem}
+                    onPress={confirmarAvancoViagem}
                     disabled={acaoEmCurso === String(viagemAtiva.id)}
                     accessibilityRole="button"
                   >
@@ -932,6 +1002,21 @@ export default function MotoristaScreen() {
                     )}
                   </TouchableOpacity>
                 </View>
+                <TouchableOpacity
+                  style={styles.cancelActiveButton}
+                  onPress={cancelarViagemAtiva}
+                  disabled={acaoEmCurso === String(viagemAtiva.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancelar corrida"
+                >
+                  {acaoEmCurso === String(viagemAtiva.id) ? (
+                    <ActivityIndicator color="#B42318" />
+                  ) : (
+                    <Text style={styles.cancelActiveButtonText}>
+                      Cancelar corrida
+                    </Text>
+                  )}
+                </TouchableOpacity>
               </View>
             ) : (
               <View style={styles.requestsSection}>
@@ -1633,6 +1718,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "900",
     textAlign: "center",
+  },
+  cancelActiveButton: {
+    minHeight: 44,
+    marginTop: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#F2B8B5",
+    borderRadius: 12,
+    backgroundColor: "#FFF7F6",
+  },
+  cancelActiveButtonText: {
+    color: "#B42318",
+    fontSize: 12,
+    fontWeight: "900",
   },
   vehicleText: {
     color: "#173B70",

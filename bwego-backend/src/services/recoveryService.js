@@ -145,15 +145,24 @@ async function invalidateChallenge(challengeId) {
 async function requestRecovery({ channel, identifier, ip }) {
   const normalized = prepararIdentificador(channel, identifier);
   if (!normalized) {
-    return;
+    const error = new Error('Número de telefone ou email inválido.');
+    error.code = 'INVALID_IDENTIFIER';
+    throw error;
   }
 
   const reserved = await reserveRequest({
     ...normalized,
     ip,
   });
-  if (!reserved || !reserved.userId) {
-    return;
+  if (!reserved) {
+    const error = new Error('Demasiados pedidos. Tenta novamente mais tarde.');
+    error.code = 'RATE_LIMITED';
+    throw error;
+  }
+  if (!reserved.userId) {
+    const error = new Error('Número de telefone ou email não cadastrado.');
+    error.code = 'IDENTIFIER_NOT_REGISTERED';
+    throw error;
   }
 
   try {

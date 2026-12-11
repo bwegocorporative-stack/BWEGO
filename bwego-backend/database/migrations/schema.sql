@@ -578,7 +578,7 @@ CREATE TABLE IF NOT EXISTS notificacoes (
     lida TINYINT(1) NOT NULL DEFAULT 0,
     criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_notificacoes_usuario
-      FOREIGN KEY (usuario_id) REFERENCES users(id)
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
       ON DELETE CASCADE ON UPDATE CASCADE,
     KEY idx_notificacoes_usuario_lida (usuario_id, lida, criado_em)
 ) ENGINE=InnoDB;

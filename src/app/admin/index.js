@@ -53,7 +53,9 @@ import {
   criarCategoriaAdmin,
   atualizarCategoriaAdmin,
   listarPedidosAdmin,
+  atualizarEstadoPedidoAdmin,
   listarSolicitacoesDeliveryAdmin,
+  atualizarEstadoSolicitacaoDeliveryAdmin,
   enviarPropostaDeliveryAdmin,
   listarPagamentosAdmin,
   listarTransferenciasAdmin,
@@ -179,9 +181,65 @@ const formatarData = (valor) => {
 };
 
 const formatarEstado = (estado) =>
+  ({
+    aguardando_aprovacao: "A aguardar aprovação",
+    aguardando_confirmacao: "A aguardar confirmação",
+    aguardando_pagamento: "A aguardar pagamento",
+    aguardando_motorista: "A aguardar motorista",
+    a_caminho: "A caminho",
+    cancelado: "Cancelado",
+    confirmado: "Confirmado",
+    em_preparacao: "Em preparação",
+    preparando: "Em preparação",
+    em_entrega: "A caminho",
+    concluido: "Concluído",
+    entregue: "Entregue",
+    pendente: "Pendente",
+    pronto: "Pronto",
+  })[estado] ||
   String(estado || "desconhecido")
     .replaceAll("_", " ")
     .replace(/^./, (letra) => letra.toLocaleUpperCase());
+
+const proximoEstadoPedido = (pedido) => {
+  if (pedido.delivery_solicitacao) {
+    return {
+      aguardando_confirmacao: "em_preparacao",
+      em_preparacao: "a_caminho",
+      a_caminho: "concluido",
+    }[pedido.estado] || null;
+  }
+
+  if (pedido.estado_pagamento !== "pago") return null;
+  if (pedido.estado === "pendente") return "confirmado";
+
+  const transicoes = {
+    confirmado: "preparando",
+    preparando: "em_entrega",
+    em_preparacao: "em_entrega",
+    pronto: "em_entrega",
+    aguardando_motorista: "em_entrega",
+    em_entrega: "entregue",
+  };
+  return transicoes[pedido.estado] || null;
+};
+
+const textoAcaoEstadoPedido = (pedido, estadoSeguinte) => {
+  if (pedido.delivery_solicitacao && estadoSeguinte === "em_preparacao") {
+    return "Confirmar pedido";
+  }
+  if (estadoSeguinte === "confirmado") return "Aprovar pedido";
+  if (estadoSeguinte === "preparando") return "Preparar pedido";
+  if (estadoSeguinte === "em_entrega" || estadoSeguinte === "a_caminho") {
+    return "Marcar a caminho";
+  }
+  return pedido.delivery_solicitacao ? "Concluir pedido" : "Marcar como entregue";
+};
+
+const podeCancelarPedido = (pedido) =>
+  pedido.delivery_solicitacao
+    ? !["concluido", "cancelado"].includes(pedido.estado)
+    : !["entregue", "cancelado", "reembolsado"].includes(pedido.estado);
 
 const categoriaAtiva = (categoria) =>
   categoria.ativo === undefined ||
@@ -827,11 +885,11 @@ export default function AdminScreen() {
 
   const aplicarPesquisa = () => setPesquisaAplicada(pesquisa.trim());
 
-  const autorizarPagamento = async (item) => {
-    setAAtualizarId(String(item.id));
+  const autorizarPagamento = async (item, pagamentoId = item.id) => {
+    setAAtualizarId(String(pagamentoId));
     setErro("");
     try {
-      await autorizarPagamentoAdmin(item.id);
+      await autorizarPagamentoAdmin(pagamentoId);
       Alert.alert("Pagamento autorizado", "O pagamento foi confirmado com sucesso.");
       await carregarDados();
     } catch (error) {
@@ -873,6 +931,52 @@ export default function AdminScreen() {
       );
     } finally {
       setAEnviarPropostaDelivery(null);
+    }
+  };
+
+  const avancarEstadoPedido = async (item) => {
+    const estado = proximoEstadoPedido(item);
+    if (!estado) return;
+
+    setAAtualizarId(String(item.id));
+    try {
+      if (item.delivery_solicitacao) {
+        await atualizarEstadoSolicitacaoDeliveryAdmin(item.id, estado);
+      } else {
+        await atualizarEstadoPedidoAdmin(item.id, estado);
+      }
+      Alert.alert(
+        "Estado atualizado",
+        `O pedido está agora ${formatarEstado(estado).toLocaleLowerCase()}.`,
+      );
+      await carregarDados();
+    } catch (error) {
+      Alert.alert(
+        "Não foi possível atualizar o pedido",
+        error.message || "Tenta novamente.",
+      );
+    } finally {
+      setAAtualizarId(null);
+    }
+  };
+
+  const cancelarPedidoAdmin = async (item) => {
+    setAAtualizarId(String(item.id));
+    try {
+      if (item.delivery_solicitacao) {
+        await atualizarEstadoSolicitacaoDeliveryAdmin(item.id, "cancelado");
+      } else {
+        await atualizarEstadoPedidoAdmin(item.id, "cancelado");
+      }
+      Alert.alert("Pedido cancelado", "O estado do pedido foi atualizado.");
+      await carregarDados();
+    } catch (error) {
+      Alert.alert(
+        "Não foi possível cancelar o pedido",
+        error.message || "Tenta novamente.",
+      );
+    } finally {
+      setAAtualizarId(null);
     }
   };
 
@@ -1170,6 +1274,7 @@ export default function AdminScreen() {
   );
 
   const renderCartaoRegisto = (item) => {
+    const estadoSeguinte = secao === "pedidos" ? proximoEstadoPedido(item) : null;
     const nome =
       item.codigo_pagamento ||
       item.codigo_pedido ||
@@ -1185,9 +1290,13 @@ export default function AdminScreen() {
       item.imagem_url ||
       item.imagem_principal;
     const status =
-      item.estado_aprovacao ??
-      item.disponibilidade ??
-      (item.ativo === undefined ? item.estado : item.ativo ? "ativo" : "inativo");
+      secao === "pedidos" &&
+      !item.delivery_solicitacao &&
+      item.estado_pagamento === "pendente"
+        ? "aguardando_pagamento"
+        : item.estado_aprovacao ??
+          item.disponibilidade ??
+          (item.ativo === undefined ? item.estado : item.ativo ? "ativo" : "inativo");
     const subtitulo =
       item.cliente_nome ||
       item.remetente_nome ||
@@ -1382,7 +1491,7 @@ export default function AdminScreen() {
                         <ActivityIndicator size="small" color="#FFFFFF" />
                       ) : (
                         <Text style={styles.deliveryProposalButtonText}>
-                          Enviar proposta ao cliente
+                          Aprovar e enviar proposta
                         </Text>
                       )}
                     </TouchableOpacity>
@@ -1401,10 +1510,67 @@ export default function AdminScreen() {
               Total: {Number(item.valor_total || 0).toLocaleString("pt-AO")} Kz
             </Text>
             <Text style={styles.recordDetail}>
-              Pagamento: {formatarEstado(item.estado_pagamento)}
+              Pagamento: {item.estado_pagamento === "pendente"
+                ? "A aguardar pagamento"
+                : formatarEstado(item.estado_pagamento)}
             </Text>
               </>
             )}
+            <View style={styles.orderStatusActions}>
+              {estadoSeguinte ? (
+                <TouchableOpacity
+                  style={styles.deliveryProposalButton}
+                  onPress={() => void avancarEstadoPedido(item)}
+                  disabled={aAtualizarId === String(item.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={textoAcaoEstadoPedido(item, estadoSeguinte)}
+                >
+                  {aAtualizarId === String(item.id) ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.deliveryProposalButtonText}>
+                      {textoAcaoEstadoPedido(item, estadoSeguinte)}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              ) : null}
+              {!item.delivery_solicitacao &&
+              item.estado_pagamento === "pendente" &&
+              item.pagamento_id ? (
+                <TouchableOpacity
+                  style={[styles.deliveryProposalButton, styles.paymentActionButton]}
+                  onPress={() => void autorizarPagamento(item, item.pagamento_id)}
+                  disabled={aAtualizarId === String(item.pagamento_id)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Autorizar pagamento do pedido"
+                >
+                  {aAtualizarId === String(item.pagamento_id) ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.deliveryProposalButtonText}>
+                      Autorizar pagamento
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              ) : null}
+              {podeCancelarPedido(item) ? (
+                <TouchableOpacity
+                  style={[styles.deliveryProposalButton, styles.cancelOrderButton]}
+                  onPress={() => void cancelarPedidoAdmin(item)}
+                  disabled={aAtualizarId === String(item.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancelar pedido"
+                >
+                  {aAtualizarId === String(item.id) ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.deliveryProposalButtonText}>
+                      Cancelar pedido
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              ) : null}
+            </View>
           </View>
         )}
 
@@ -2815,6 +2981,16 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "900",
+  },
+  orderStatusActions: {
+    gap: 8,
+    marginTop: 10,
+  },
+  paymentActionButton: {
+    backgroundColor: "#173B70",
+  },
+  cancelOrderButton: {
+    backgroundColor: "#B42318",
   },
   actionRow: { flexDirection: "row", gap: 10, marginTop: 13 },
   actionButton: { flex: 1, alignItems: "center", paddingVertical: 11, borderRadius: 11 },
